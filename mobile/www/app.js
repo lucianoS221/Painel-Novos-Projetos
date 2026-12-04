@@ -24,7 +24,8 @@
   const dinheiro = (mi, moeda) => {
     if (mi === null || mi === undefined) return '—';
     const s = moeda === 'BRL' ? 'R$' : 'US$';
-    return Math.abs(mi) >= 1000 ? `${s} ${fmt1.format(mi / 1000)} bi` : `${s} ${fmt.format(Math.round(mi))} mi`;
+    if (Math.abs(mi) >= 1000) return `${s} ${fmt1.format(mi / 1000)} bi`;
+    return Math.abs(mi) < 10 ? `${s} ${fmt1.format(mi)} mi` : `${s} ${fmt.format(Math.round(mi))} mi`;
   };
   const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
   const okUrl = (u) => /^https?:\/\//i.test(String(u || ''));
@@ -42,7 +43,16 @@
   let dados = null;
   let novos = new Set();
   const F0 = { pais: [], estado: [], setor: [], tipo: [], status: [], uf_forn: [], periodo: '', busca: '' };
-  let F = { ...F0, ...ls.get(K.filtros, {}) };
+  const PERIODOS = ['', '30', '90', '180', '365'];
+  const limparFiltros = (x) => {
+    const o = x && typeof x === 'object' ? x : {};
+    const f = { ...F0 };
+    for (const k of ['pais', 'estado', 'setor', 'tipo', 'status', 'uf_forn']) f[k] = Array.isArray(o[k]) ? o[k].filter((v) => typeof v === 'string') : [];
+    f.periodo = PERIODOS.includes(String(o.periodo ?? '')) ? String(o.periodo ?? '') : '';
+    f.busca = typeof o.busca === 'string' ? o.busca : '';
+    return f;
+  };
+  let F = limparFiltros(ls.get(K.filtros, {}));
   let aba = 'projetos';
   let grp = 'setor';
   const salvarFiltros = () => ls.set(K.filtros, F);
@@ -53,8 +63,10 @@
   };
 
   // ---------- dados ----------
+  const valido = (d) => !!d && Array.isArray(d.projetos) && Array.isArray(d.fornecedores) && d.projetos.length > 0;
   const aplicarDados = (d, origem) => {
-    if (!d || !Array.isArray(d.projetos)) return false;
+    if (!valido(d)) return false;
+    if (!Array.isArray(d.atualizacoes)) d.atualizacoes = [];
     dados = d;
     const vistos = ls.get(K.vistos, null);
     const ids = d.projetos.map((p) => p.id);
@@ -71,7 +83,7 @@
     const partes = [];
     if (at) { const t = new Date(at.quando); partes.push(`Pesquisa de ${isNaN(t) ? at.quando : t.toLocaleDateString('pt-BR')}`); }
     if (verif) partes.push(`verificado ${new Date(verif).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`);
-    $('#atualizado').textContent = partes.join(' · ') || '—';
+    $('#atualizado').textContent = dados ? (partes.join(' · ') || '—') : 'Sem dados ainda — conecte-se à internet e toque em Atualizar.';
   };
 
   async function baixar(forcar) {
@@ -82,12 +94,12 @@
       const r = await fetch(`${REMOTO}?t=${Date.now()}`, { cache: 'no-store' });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const d = await r.json();
+      if (!valido(d)) throw new Error('dados inválidos');
       ls.set(K.verif, Date.now());
-      const mudou = !dados || d.gerado_em !== dados.gerado_em || d.projetos.length !== dados.projetos.length || d.fornecedores.length !== dados.fornecedores.length;
-      ls.set(K.dados, d);
-      if (mudou) aplicarDados(d, 'remoto'); else if (forcar) aviso('Você já está com os dados mais recentes.');
+      const mudou = !dados || JSON.stringify(d) !== JSON.stringify(dados);
+      if (mudou) { ls.set(K.dados, d); aplicarDados(d, 'remoto'); } else if (forcar) aviso('Você já está com os dados mais recentes.');
     } catch (e) {
-      if (forcar) aviso('Sem conexão agora. Mostrando os dados salvos no aparelho.');
+      if (forcar) aviso(dados ? 'Não foi possível atualizar agora. Mostrando os dados salvos no aparelho.' : 'Sem conexão. Conecte-se à internet e toque em Atualizar.');
     } finally {
       b.classList.remove('girando'); textoAtualizado();
     }
@@ -96,8 +108,9 @@
   async function iniciar() {
     const cache = ls.get(K.dados, null);
     if (!(cache && aplicarDados(cache, 'cache'))) {
-      try { const r = await fetch(EMBUTIDO); aplicarDados(await r.json(), 'embutido'); } catch { $('#atualizado').textContent = 'Sem dados ainda — conecte-se à internet.'; }
+      try { const r = await fetch(EMBUTIDO); aplicarDados(await r.json(), 'embutido'); } catch { /* sem dados embutidos */ }
     }
+    if (!dados) { const l = $('#lista'); l.replaceChildren(mk('p', 'vazio', 'Ainda não há projetos salvos no aparelho. Conecte-se à internet e toque em Atualizar (↻).')); }
     textoAtualizado();
     baixar(false);
   }
@@ -122,7 +135,7 @@
       if (F.tipo.length && !F.tipo.includes(r.tipo)) return false;
       if (F.status.length && !F.status.includes(r.status)) return false;
       if (F.uf_forn.length && !fs.some((f) => F.uf_forn.includes(f.unidade_estado))) return false;
-      if (limite && String(r.data || '') < limite) return false;
+      if (limite && (r.data || F.periodo) && String(r.data || '') < limite) return false;
       if (termos.length) {
         const alvo = sem([r.titulo, r.nome_planta, r.empresa, r.local, r.pais_nome, r.estados.join(' '), r.setor, r.resumo,
           fs.map((f) => `${f.empresa} ${f.escopo} ${f.unidade || ''} ${f.unidade_cidade || ''}`).join(' ')].join(' '));
@@ -137,7 +150,8 @@
       const p = proj[f.projeto_id]; const v = valorDe(f);
       const loc = [f.unidade_cidade, f.unidade_estado ? (UF[f.unidade_estado] || f.unidade_estado) : null, f.unidade_pais !== p.pais_nome ? f.unidade_pais : null].filter(Boolean).join(', ');
       return { ...f, confirmacao: conf(f.status), projeto: p.nome_planta || p.titulo, setor: p.setor, pais_nome: p.pais_nome, local: p.local,
-        unidade_txt: [f.unidade, loc].filter(Boolean).join(' · '), valor_txt: v === null ? (f.valor_texto || '') : dinheiro(v, MOEDA) };
+        unidade_txt: [f.unidade, loc].filter(Boolean).join(' · '), valor_txt: v === null ? (f.valor_texto || '') : dinheiro(v, MOEDA),
+        original: v !== null && f.moeda && f.moeda !== MOEDA && f.valor_texto ? f.valor_texto : '' };
     });
     const somaPor = (chaveFn) => {
       const m = Object.create(null);
@@ -196,14 +210,19 @@
       el.append(b);
     }
   }
-  const alterna = (chave, v) => { F[chave] = F[chave].includes(v) ? F[chave].filter((x) => x !== v) : [...F[chave], v]; salvarFiltros(); render(); };
+  const ajustarEstados = () => {
+    if (!F.pais.length || !F.estado.length || !dados) return;
+    const ok = new Set(); for (const p of dados.projetos) if (F.pais.includes(p.pais_nome)) for (const e of lista(p.estados)) ok.add(e);
+    F.estado = F.estado.filter((e) => ok.has(e));
+  };
+  const alterna = (chave, v) => { F[chave] = F[chave].includes(v) ? F[chave].filter((x) => x !== v) : [...F[chave], v]; if (chave === 'pais') ajustarEstados(); salvarFiltros(); render(); };
   const buscar = (txt) => { F.busca = txt; $('#busca').value = txt; salvarFiltros(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   // ---------- fornecedor ----------
   function cartao(c, comProjeto) {
     const k = classe(c.confirmacao);
     const d = mk('div', `forn ${k}`);
-    if (c.valor_txt) d.append(mk('span', 'fv', c.valor_txt));
+    if (c.valor_txt) { const fv = mk('span', 'fv', c.valor_txt); if (c.original) fv.append(mk('small', null, `original: ${c.original}`)); d.append(fv); }
     const e = mk('span', 'fe', c.empresa); d.append(e);
     const b = mk('span', 'fb'); b.append(mk('i', `ponto ${k}`), mk('span', null, c.confirmacao === 'Não confirmado' ? (c.status || 'Não confirmado') : c.confirmacao)); d.append(b);
     d.append(mk('div', null, c.escopo || '—'));
@@ -219,24 +238,28 @@
   // ---------- telas ----------
   function render() {
     if (!dados) return;
+    try { desenhar(); } catch (e) { $('#lede').textContent = 'Erro ao mostrar os dados. Toque em Atualizar (↻) para baixar de novo.'; }
+  }
+  function desenhar() {
     const R = calcular();
     renderChips();
     $('#n-filtros').hidden = !nFiltros(); $('#n-filtros').textContent = nFiltros();
     const conf_ = R.contratos.filter((c) => c.confirmacao === 'Confirmado').length;
     const nconf_ = R.contratos.filter((c) => c.confirmacao === 'Não confirmado').length;
+    const perd_ = R.contratos.length - conf_ - nconf_;
 
     const kp = $('#kpis'); kp.replaceChildren();
     const kpi = (l, v, n) => { const d = mk('div', 'kpi'); d.append(mk('p', 'l', l), mk('p', 'v', v), mk('p', 'n', n)); kp.append(d); };
     kpi('Projetos', fmt.format(R.filtrados.length), ((n) => `${n} ${n === 1 ? 'país' : 'países'}`)(new Set(R.filtrados.map((r) => r.pais_nome)).size));
     kpi('Valor anunciado', R.comValor ? dinheiro(R.total, R.moeda) : '—', R.reais ? 'em reais' : 'em dólares');
-    kpi('Fornecimentos', fmt.format(R.contratos.length), `${conf_} confirmados · ${nconf_} não`);
+    kpi('Fornecimentos', fmt.format(R.contratos.length), `${conf_} confirmados · ${nconf_} não${perd_ ? ` · ${perd_} perdidos` : ''}`);
     kpi('Empregos', R.empregos ? fmt.format(R.empregos) : '—', 'quando informados');
-    $('#lede').textContent = R.filtrados.length
-      ? `${R.porSetor[0] && R.porSetor[0].valor ? `${R.porSetor[0].k} lidera em valor` : ''}${R.topProj[0] ? `; o maior projeto é ${R.topProj[0].rot}` : ''}.`
-      : 'Nenhum projeto com esses filtros.';
+    const frase = [R.porSetor[0] && R.porSetor[0].valor ? `${R.porSetor[0].k} lidera em valor` : '', R.topProj[0] ? `o maior projeto é ${R.topProj[0].rot}` : ''].filter(Boolean).join('; ');
+    $('#lede').textContent = !R.filtrados.length ? 'Nenhum projeto com esses filtros.'
+      : frase ? `${frase.charAt(0).toUpperCase()}${frase.slice(1)}.` : `${R.filtrados.length} ${R.filtrados.length === 1 ? 'projeto' : 'projetos'}, sem valor informado.`;
     $('#moeda-txt').textContent = R.reais ? 'em reais' : 'em dólares';
 
-    barras($('#g-top-proj'), R.topProj, { segs: [{ c: 'valor', cor: 'var(--barra)' }], rot: (r) => r.rot, val: (r) => dinheiro(r.valor, R.moeda), clique: (r) => buscar(String(r.r.empresa).replace(/\s*\(.*\)\s*$/, '')) });
+    barras($('#g-top-proj'), R.topProj, { segs: [{ c: 'valor', cor: 'var(--barra)' }], rot: (r) => r.rot, val: (r) => dinheiro(r.valor, R.moeda), clique: (r) => buscar(String(r.r.nome_planta || r.r.titulo || r.r.empresa)) });
     barras($('#g-top-emp'), R.topEmp, { segs: [{ c: 'valor', cor: 'var(--barra)' }], sub: (r) => `${r.n}`, val: (r) => dinheiro(r.valor, R.moeda), clique: (r) => buscar(r.k) });
     barras($('#g-setor'), R.porSetor, { segs: [{ c: 'valor', cor: 'var(--barra)' }], sub: (r) => `${r.n}`, val: (r) => dinheiro(r.valor, R.moeda), ativo: (r) => F.setor.includes(r.k), clique: (r) => alterna('setor', r.k) });
     $('#t-local').textContent = R.umPais ? `Projetos por estado · ${F.pais[0]}` : 'Projetos por país';
@@ -257,7 +280,7 @@
     const ordem = $('#ordem').value;
     const ord = R.filtrados.slice().sort((a, b) => {
       if (ordem === 'valor') return (num(b.valor_usd_mi) ?? -1) - (num(a.valor_usd_mi) ?? -1);
-      if (ordem === 'forn') return b.n_forn - a.n_forn || String(b.data).localeCompare(String(a.data));
+      if (ordem === 'forn') return (porProj[b.id] || []).length - (porProj[a.id] || []).length || String(b.data || '').localeCompare(String(a.data || ''));
       return String(b.data || '').localeCompare(String(a.data || ''));
     });
     for (const r of ord) {
@@ -267,9 +290,10 @@
       meta.append(mk('span', null, dataBR(r.data)), mk('span', 'tag', r.tipo), mk('span', 'tag', r.status), mk('span', null, r.setor));
       c.append(meta, mk('h3', null, r.nome_planta || r.titulo));
       const onde = [...new Set([r.local, r.estados.length ? r.estados.map((e) => UF[e] || e).join('/') : null, r.pais_nome].filter(Boolean))].join(', ');
-      c.append(mk('p', 'sub', `${r.empresa} · ${onde}`));
+      c.append(mk('p', 'sub', [r.empresa, onde].filter(Boolean).join(' · ')));
       const v = mk('p', 'val', dinheiro(r.valor, MOEDA));
-      if (r.moeda && r.moeda !== MOEDA && r.valor_texto) v.append(mk('small', null, `original: ${r.valor_texto}`));
+      if (r.valor_texto && r.valor === null) v.append(mk('small', null, r.valor_texto));
+      else if (r.valor_texto && r.moeda && r.moeda !== MOEDA) v.append(mk('small', null, `original: ${r.valor_texto}`));
       if (num(r.empregos)) v.append(mk('small', null, `${fmt.format(r.empregos)} empregos`));
       c.append(v);
       if (r.nome_planta && r.titulo) c.append(mk('p', 'res', r.titulo));
@@ -293,16 +317,16 @@
     $('#contagem-forn').textContent = `${R.contratos.length}`;
     const el = $('#grupos'); el.replaceChildren();
     if (!R.contratos.length) { el.append(mk('p', 'vazio', 'Nenhum fornecimento para esses filtros.')); return; }
-    const chave = { setor: (c) => c.setor, empresa: (c) => c.empresa, uf: (c) => (c.unidade_estado ? estadoRot(c.unidade_estado) : 'Estado não informado') }[grp];
+    const chave = { setor: (c) => c.setor, empresa: (c) => String(c.empresa).replace(/\s*\((cons[oó]rcio|l[ií]der).*\)\s*$/i, ''), uf: (c) => (c.unidade_estado ? estadoRot(c.unidade_estado) : 'Estado não informado') }[grp];
     const g = Object.create(null); for (const c of R.contratos) (g[chave(c)] = g[chave(c)] || []).push(c);
     Object.keys(g).sort((a, b) => g[b].length - g[a].length || a.localeCompare(b, 'pt-BR')).forEach((k, i) => {
       const cs = g[k];
-      const d = mk('details', 'grp'); d.open = i < 2;
+      const d = mk('details', 'grp'); d.open = i < 2 && k !== 'Estado não informado';
       const s = mk('summary');
       const qc = cs.filter((x) => x.confirmacao === 'Confirmado').length, qn = cs.filter((x) => x.confirmacao === 'Não confirmado').length, qp = cs.length - qc - qn;
       const mini = mk('div', 'mini');
       [[qc, 'conf'], [qn, 'nconf'], [qp, 'lost']].forEach(([q, c]) => { if (!q) return; const x = mk('i'); x.style.width = `${(q / cs.length) * 100}%`; x.style.background = `var(--${c})`; mini.append(x); });
-      s.append(mk('div', 'grp-t', k), mk('div', 'grp-n', `${cs.length} fornecimentos · ${qc} confirmados · ${qn} não confirmados${qp ? ` · ${qp} perdeu` : ''}`), mini);
+      s.append(mk('div', 'grp-t', k), mk('div', 'grp-n', `${cs.length} fornecimentos · ${qc} confirmados · ${qn} não confirmados${qp ? ` · ${qp} ${qp === 1 ? 'perdido' : 'perdidos'}` : ''}`), mini);
       d.append(s);
       if (grp === 'empresa') cs.forEach((c) => d.append(cartao(c, true)));
       else {
@@ -336,7 +360,7 @@
       const o = opcoes(k);
       const g = mk('div', 'fgrupo');
       const h = mk('h3', null, ROT[k]);
-      const lim = mk('button', 'link', 'limpar'); lim.onclick = () => { F[k] = []; salvarFiltros(); renderFolha(); render(); };
+      const lim = mk('button', 'link', 'limpar'); lim.onclick = () => { F[k] = []; if (k === 'pais') ajustarEstados(); salvarFiltros(); renderFolha(); render(); };
       if (F[k].length) h.append(lim);
       g.append(h);
       const ops = mk('div', 'opcoes');
@@ -376,7 +400,8 @@
   let tBusca;
   $('#busca').value = F.busca;
   $('#busca').addEventListener('input', (e) => { clearTimeout(tBusca); tBusca = setTimeout(() => { F.busca = e.target.value.trim(); salvarFiltros(); render(); }, 250); });
-  $('#ordem').addEventListener('change', () => dados && render());
+  try { const o = localStorage.getItem('pp-ordem'); if (o && [...$('#ordem').options].some((x) => x.value === o)) $('#ordem').value = o; } catch { /* sem armazenamento */ }
+  $('#ordem').addEventListener('change', () => { try { localStorage.setItem('pp-ordem', $('#ordem').value); } catch { /* ok */ } if (dados) render(); });
   const marcarMoeda = () => document.querySelectorAll('#moeda button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.moeda === MOEDA)));
   document.querySelectorAll('#moeda button').forEach((b) => b.addEventListener('click', () => {
     MOEDA = b.dataset.moeda === 'BRL' ? 'BRL' : 'USD'; ls.set(K.moeda, MOEDA); marcarMoeda(); if (dados) render();
@@ -400,10 +425,11 @@
   // Ao voltar para o app, confere se há dados novos; ao ver os projetos, marca-os como vistos.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') baixar(false);
-    else if (dados) { ls.set(K.vistos, dados.projetos.map((p) => p.id)); }
+    else if (dados && Date.now() - abertoEm > 60000) { ls.set(K.vistos, dados.projetos.map((p) => p.id)); }
   });
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Capacitor) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+  const abertoEm = Date.now();
   iniciar();
 })();
