@@ -5,6 +5,19 @@ na América Latina, sempre vinculados a um **setor industrial**.
 
 ![Prévia](docs/previa.png)
 
+## Aplicativo (versão principal)
+
+O painel em uso fica num aplicativo Claude: **https://claude.ai/artifact/Wwnbpg674qd6WSvu2ZWmUh**
+
+- Filtros por país, segmento industrial, tipo, status, período e busca livre.
+- Cada projeto mostra a planta, o local, o valor, o início de operação e **quem fornece o quê**
+  (vários fornecedores por projeto, incluindo concorrentes que perderam).
+- Aba **Fornecedores e vencedores**: ranking de empresas e lista de todos os contratos.
+- Uma tarefa agendada pesquisa novos projetos **todo dia às 05:47 (Brasília)** e grava no app.
+
+O app é privado até ser compartilhado pelo menu **Share**. O site estático abaixo (GitHub Pages)
+continua disponível como alternativa.
+
 ## Como funciona
 
 ```
