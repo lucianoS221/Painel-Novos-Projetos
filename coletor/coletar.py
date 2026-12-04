@@ -20,6 +20,7 @@ import email.utils
 import hashlib
 import html
 import json
+import math
 import re
 import sys
 import time
@@ -158,7 +159,7 @@ def extrair_valor(texto: str, pais: str | None) -> dict | None:
             valor_mi = valor * fator
         moeda = moeda_de(simb, palavra, mult, pais)
         usd = valor_mi * config.CAMBIO_PARA_USD.get(moeda, 1.0)
-        if usd < 0.5:
+        if not math.isfinite(usd) or usd < 0.5:
             continue
         return {"texto": bruto.strip(), "moeda": moeda, "valor_mi": round(valor_mi, 2),
                 "valor_usd_mi": round(usd, 1)}
@@ -421,7 +422,7 @@ def gravar(projetos: list[dict]) -> None:
         "projetos": projetos,
     }
     ARQ_DADOS.parent.mkdir(parents=True, exist_ok=True)
-    ARQ_DADOS.write_text(json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    ARQ_DADOS.write_text(json.dumps(dados, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
 def main() -> int:

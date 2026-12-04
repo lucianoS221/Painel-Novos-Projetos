@@ -6,10 +6,7 @@ on:
     paths: ["mobile/**", "data/app.json", ".github/workflows/app.yml"]
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: app
@@ -18,13 +15,17 @@ concurrency:
 jobs:
   android:
     # O APK só precisa ser refeito quando o código do app muda; os dados o app baixa sozinho.
-    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[dados]')
+    if: github.ref == 'refs/heads/claude/jolly-bardeen-ulgg0g' && (github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[dados]'))
     runs-on: ubuntu-latest
+    permissions:
+      contents: write  # publicar o APK na página de download
     defaults:
       run:
         working-directory: mobile
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -75,12 +76,19 @@ jobs:
           path: mobile/ProjetosLatAm.apk
 
   webapp:
+    if: github.ref == 'refs/heads/claude/jolly-bardeen-ulgg0g'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Montar web app (iPhone e navegador)
         run: |
           cp data/app.json mobile/www/dados.json

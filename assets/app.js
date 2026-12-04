@@ -273,7 +273,7 @@
     const esc = (v) => {
       let s = v == null ? "" : String(v);
       if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // impede fórmulas no Excel
-      return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      return /[";,\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     };
     const linhas = ordenar(filtrar()).map((p) => cols.map((c) => {
       if (c === "pais") return esc(nomePais(p.pais));
@@ -311,8 +311,9 @@
     iniciarFiltros();
     render();
   }).catch((e) => {
-    document.querySelector(".lista").insertAdjacentHTML("afterbegin",
-      `<p class="vazio">Não foi possível carregar data/projetos.json (${e.message}). ` +
-      `Abra o painel por um servidor local: <code>python -m http.server</code>.</p>`);
+    const aviso = document.createElement("p");
+    aviso.className = "vazio";
+    aviso.textContent = `Não foi possível carregar data/projetos.json (${e.message}). Abra o painel por um servidor local: python -m http.server.`;
+    document.querySelector(".lista").prepend(aviso);
   });
 })();
