@@ -165,3 +165,26 @@ details.notas textarea{width:100%;margin-top:6px;font:inherit;font-size:16px;pad
 :root{--mar:#e8eef7;--terra:#fdfdfd;--fronteira:#c3cad4}
 @media (prefers-color-scheme:dark){:root{--mar:#0b1220;--terra:#232830;--fronteira:#3a414b}}
 #mapa .pt.aprox + .pt-n{fill:var(--barra)}
+/* contatos */
+details.contatos .ct-corpo{margin-top:4px}
+.ct-grupo{margin:10px 0 0}
+.ct-grupo h4{margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mudo)}
+.ct-grupo .mudo{margin:2px 0;font-size:12px;color:var(--mudo)}
+ul.ct-lista{list-style:none;margin:0;padding:0}
+.ct-item{font-size:13px;padding:7px 0;border-bottom:1px solid var(--linha)}
+.ct-item:last-child{border-bottom:0}
+.ct-acoes{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:3px}
+.ct-acoes a{font-weight:600}
+.ct-fonte{display:block;font-size:11px;color:var(--mudo);margin-top:2px}
+.ct-meu{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ct-del{flex:none;font:inherit;font-size:12px;background:none;border:1px solid var(--linha);border-radius:8px;padding:6px 10px;min-height:32px;color:var(--fg);cursor:pointer}
+.ct-linkedin{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0}
+.pilula-link{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--linha);font-size:13px;font-weight:600;text-decoration:none}
+.ct-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.ct-form label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--mudo)}
+.ct-form label:first-child,.ct-form label:nth-child(5){grid-column:1/-1}
+.ct-form input{font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid var(--linha);background:var(--bg);color:var(--fg);min-width:0}
+.btn-ct{grid-column:1/-1;font:inherit;font-size:14px;font-weight:600;min-height:44px;border-radius:12px;border:0;background:var(--acento);color:var(--acento-fg);cursor:pointer}
+details.ct-novo{margin-top:8px}
+details.ct-novo>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--acento);min-height:36px;display:flex;align-items:center;list-style:none}
+details.ct-novo>summary::-webkit-details-marker{display:none}

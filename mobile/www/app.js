@@ -7,7 +7,7 @@
   const EMBUTIDO = 'dados.json';
   const INTERVALO_MS = 6 * 60 * 60 * 1000;
   const K = { dados: 'pp-dados', verif: 'pp-verificado-em', vistos: 'pp-vistos', filtros: 'pp-filtros', moeda: 'pp-moeda',
-    favs: 'pp-salvos', notas: 'pp-notas', interesses: 'pp-interesses', snap: 'pp-salvos-snap' };
+    favs: 'pp-salvos', notas: 'pp-notas', interesses: 'pp-interesses', snap: 'pp-salvos-snap', contatos: 'pp-contatos' };
 
   const ls = {
     get(k, def) { try { const v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch { return def; } },
@@ -62,6 +62,28 @@
   let favs = new Set(lista(ls.get(K.favs, [])).filter((v) => typeof v === 'string'));
   let notas = (() => { const n = ls.get(K.notas, {}); const o = Object.create(null); if (n && typeof n === 'object') for (const k of Object.keys(n)) if (typeof n[k] === 'string') o[k] = n[k]; return o; })();
   let interesses = lista(ls.get(K.interesses, [])).filter((v) => typeof v === 'string');
+  // Meus contatos: só neste aparelho, por projeto — [{nome, cargo, telefone, email, obs}].
+  const CAMPOS_CT = ['nome', 'cargo', 'telefone', 'email', 'obs'];
+  let meusContatos = (() => {
+    const n = ls.get(K.contatos, {}); const o = Object.create(null);
+    if (n && typeof n === 'object') for (const k of Object.keys(n)) {
+      const l = lista(n[k]).filter((x) => x && typeof x === 'object').map((x) => Object.fromEntries(CAMPOS_CT.map((c) => [c, typeof x[c] === 'string' ? x[c].slice(0, 300) : ''])));
+      if (l.length) o[k] = l;
+    }
+    return o;
+  })();
+  // Contatos públicos coletados pela pesquisa: canais oficiais da empresa e pessoas citadas em notícias/comunicados.
+  const contatosDe = (r) => {
+    let c = r && r.contatos; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = null; } }
+    if (!c || typeof c !== 'object') return { canais: [], pessoas: [], em: null };
+    return { canais: lista(c.canais).filter((x) => x && typeof x === 'object'), pessoas: lista(c.pessoas).filter((x) => x && typeof x === 'object' && x.nome), em: c.em || null };
+  };
+  const textoContatos = (r) => {
+    const c = contatosDe(r);
+    return [...c.pessoas.map((p) => `${p.nome} ${p.cargo || ''} ${p.organizacao || ''}`), ...(meusContatos[r.id] || []).map((m) => CAMPOS_CT.map((k) => m[k]).join(' '))].join(' ');
+  };
+  const okEmail = (e) => /^[^\s@<>()"']+@[^\s@<>()"']+\.[a-z]{2,}$/i.test(String(e || '').trim());
+  const telLimpo = (t) => String(t || '').replace(/[^\d+]/g, '');
   const assinatura = (p) => [p.data, p.status, p.valor_usd_mi, statusVerif(p), (dados ? dados.fornecedores.filter((f) => f.projeto_id === p.id).length : 0)].join('|');
   const salvarSnap = () => { if (!dados) return; const s = {}; for (const p of dados.projetos) if (favs.has(p.id)) s[p.id] = assinatura(p); ls.set(K.snap, s); };
   const F0 = { pais: [], estado: [], setor: [], tipo: [], status: [], uf_forn: [], verif: [], periodo: '', busca: '' };
@@ -80,6 +102,7 @@
   let mapaSel = null; // ponto escolhido no mapa
   let mapaVB = null;  // enquadramento atual do mapa [x, y, largura, altura]
   let grp = 'setor';
+  let abertoContatos = null; // projeto com a seção Contatos aberta (mantém aberta ao redesenhar)
   const salvarFiltros = () => ls.set(K.filtros, F);
 
   const aviso = (txt) => {
@@ -165,7 +188,7 @@
       if (F.verif.length && !F.verif.includes(rotVerif(r))) return false;
       if (limite && (r.data || F.periodo) && String(r.data || '') < limite) return false;
       if (termos.length) {
-        const alvo = sem([r.titulo, r.nome_planta, r.empresa, r.local, r.pais_nome, r.estados.join(' '), r.setor, r.resumo, notas[r.id] || '',
+        const alvo = sem([r.titulo, r.nome_planta, r.empresa, r.local, r.pais_nome, r.estados.join(' '), r.setor, r.resumo, notas[r.id] || '', textoContatos(r),
           fs.map((f) => `${f.empresa} ${f.escopo} ${f.unidade || ''} ${f.unidade_cidade || ''}`).join(' ')].join(' '));
         if (!termos.every((t) => alvo.includes(t))) return false;
       }
@@ -381,6 +404,7 @@
       for (const e of ev) { const li = mk('li'); li.append(mk('time', null, dataBR(e.d)), mk('span', null, e.t)); ol.append(li); }
       lt.append(ol); c.append(lt);
     }
+    c.append(secaoContatos(r));
     const dn = mk('details', 'sups notas');
     dn.append(mk('summary', null, notas[r.id] ? 'Minhas notas ✎' : 'Minhas notas'));
     const ta = mk('textarea'); ta.value = notas[r.id] || ''; ta.rows = 3; ta.maxLength = 4000;
@@ -394,6 +418,111 @@
     dn.open = !!notas[r.id] && aba === 'salvos';
     dn.append(ta); c.append(dn);
     return c;
+  }
+
+  // ---------- contatos ----------
+  const ES = new Set(['México', 'Argentina', 'Chile', 'Colômbia', 'Peru', 'Uruguai', 'Paraguai', 'Equador', 'Bolívia', 'Costa Rica', 'Panamá', 'Rep. Dominicana', 'Guatemala', 'El Salvador', 'Honduras']);
+  function buscasLinkedIn(r) {
+    const emp = String(r.empresa || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    const cidade = String(r.local || '').split(',')[0].replace(/\([^)]*\)/g, '').trim();
+    const es = ES.has(r.pais_nome);
+    const areas = es ? [['Engenharia', 'ingeniería'], ['Compras', 'compras abastecimiento'], ['Gerência do projeto', 'gerente de proyecto']]
+      : [['Engenharia', 'engenharia'], ['Suprimentos', 'suprimentos compras'], ['Gerência do projeto', 'gerente de projeto']];
+    return areas.map(([rot, termo]) => [rot, `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent([emp, termo, cidade].filter(Boolean).join(' '))}`]);
+  }
+  function linhaCanal(x) {
+    const li = mk('li', 'ct-item');
+    li.append(mk('strong', null, x.tipo || 'Canal'));
+    if (x.descricao) li.append(mk('span', null, ` — ${x.descricao}`));
+    const acoes = mk('div', 'ct-acoes');
+    if (okUrl(x.url)) acoes.append(link(x.url, 'Abrir site'));
+    if (okEmail(x.email)) { const a = mk('a', null, String(x.email).trim()); a.href = `mailto:${String(x.email).trim()}`; acoes.append(a); }
+    if (telLimpo(x.telefone).length >= 8) { const a = mk('a', null, String(x.telefone)); a.href = `tel:${telLimpo(x.telefone)}`; acoes.append(a); }
+    if (acoes.childNodes.length) li.append(acoes);
+    if (okUrl(x.fonte_url) && x.fonte_url !== x.url) { const s = mk('small', 'ct-fonte'); s.append(link(x.fonte_url, 'fonte')); li.append(s); }
+    return li;
+  }
+  function linhaPessoa(p) {
+    const li = mk('li', 'ct-item');
+    li.append(mk('strong', null, p.nome));
+    const papel = [p.cargo, p.organizacao].filter(Boolean).join(' · ');
+    if (papel) li.append(mk('span', null, ` — ${papel}`));
+    const s = mk('small', 'ct-fonte');
+    s.append(mk('span', null, 'citado em '), link(p.fonte_url, p.fonte_nome || 'fonte'));
+    if (p.data) s.append(mk('span', null, ` (${dataBR(p.data)})`));
+    li.append(s);
+    return li;
+  }
+  function secaoContatos(r) {
+    const ct = contatosDe(r); const meus = meusContatos[r.id] || [];
+    const det = mk('details', 'sups contatos');
+    const n = ct.canais.length + ct.pessoas.length + meus.length;
+    const sum = mk('summary', null, n ? `Contatos · ${n}` : 'Contatos');
+    det.append(sum);
+    const corpo = mk('div', 'ct-corpo');
+    const grupo = (titulo, itens, fn, vazio) => {
+      const g = mk('div', 'ct-grupo'); g.append(mk('h4', null, titulo));
+      if (itens.length) { const ul = mk('ul', 'ct-lista'); itens.forEach((x) => ul.append(fn(x))); g.append(ul); }
+      else g.append(mk('p', 'mudo', vazio));
+      return g;
+    };
+    const pesquisado = !!ct.em;
+    corpo.append(grupo('Canais oficiais', ct.canais, linhaCanal, pesquisado ? 'Nenhum canal oficial encontrado.' : 'Ainda não pesquisado — a pesquisa diária preenche aos poucos.'));
+    corpo.append(grupo('Pessoas citadas publicamente', ct.pessoas, linhaPessoa, pesquisado ? 'Ninguém citado nas fontes encontradas.' : 'Ainda não pesquisado.'));
+    const li = mk('div', 'ct-grupo'); li.append(mk('h4', null, 'Procurar no LinkedIn'));
+    const bt = mk('div', 'ct-linkedin');
+    for (const [rot, url] of buscasLinkedIn(r)) { const a = link(url, rot); a.className = 'pilula-link'; bt.append(a); }
+    li.append(bt, mk('p', 'mudo', 'Abre a busca de pessoas já filtrada pela empresa e cidade (precisa estar logado no LinkedIn).'));
+    corpo.append(li);
+    // Meus contatos (só neste aparelho)
+    const mg = mk('div', 'ct-grupo'); mg.append(mk('h4', null, 'Meus contatos'));
+    const ul = mk('ul', 'ct-lista');
+    meus.forEach((m, i) => {
+      const item = mk('li', 'ct-item ct-meu');
+      const txt = mk('div');
+      txt.append(mk('strong', null, m.nome || '(sem nome)'));
+      if (m.cargo) txt.append(mk('span', null, ` — ${m.cargo}`));
+      const acoes = mk('div', 'ct-acoes');
+      if (okEmail(m.email)) { const a = mk('a', null, m.email.trim()); a.href = `mailto:${m.email.trim()}`; acoes.append(a); }
+      if (telLimpo(m.telefone).length >= 8) { const a = mk('a', null, m.telefone); a.href = `tel:${telLimpo(m.telefone)}`; acoes.append(a); }
+      if (acoes.childNodes.length) txt.append(acoes);
+      if (m.obs) txt.append(mk('small', 'ct-fonte', m.obs));
+      const del = mk('button', 'ct-del', 'Remover'); del.type = 'button'; del.setAttribute('aria-label', `Remover ${m.nome || 'contato'}`);
+      del.addEventListener('click', () => {
+        if (!confirm(`Remover ${m.nome || 'este contato'}?`)) return;
+        const l = (meusContatos[r.id] || []).slice(); l.splice(i, 1);
+        if (l.length) meusContatos[r.id] = l; else delete meusContatos[r.id];
+        ls.set(K.contatos, meusContatos); abertoContatos = r.id; render();
+      });
+      item.append(txt, del); ul.append(item);
+    });
+    if (meus.length) mg.append(ul);
+    const form = mk('form', 'ct-form');
+    const rot = { nome: 'Nome', cargo: 'Cargo / área', telefone: 'Telefone', email: 'E-mail', obs: 'Observação' };
+    const tipos = { telefone: 'tel', email: 'email' };
+    for (const k of CAMPOS_CT) {
+      const lab = mk('label'); lab.append(mk('span', null, rot[k]));
+      const inp = mk('input'); inp.name = k; inp.type = tipos[k] || 'text'; inp.maxLength = 300; inp.autocomplete = 'off';
+      if (k === 'nome') inp.required = true;
+      lab.append(inp); form.append(lab);
+    }
+    const add = mk('button', 'btn-ct', 'Adicionar contato'); add.type = 'submit'; form.append(add);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const novo = Object.fromEntries(CAMPOS_CT.map((k) => [k, String(form.elements[k].value || '').trim().slice(0, 300)]));
+      if (!novo.nome) return;
+      meusContatos[r.id] = [...(meusContatos[r.id] || []), novo];
+      ls.set(K.contatos, meusContatos); abertoContatos = r.id; aviso('Contato salvo neste aparelho.'); render();
+    });
+    const novo = mk('details', 'ct-novo'); novo.append(mk('summary', null, '+ Adicionar contato'), form);
+    if (!meus.length) mg.append(mk('p', 'mudo', 'Nenhum contato seu ainda.'));
+    mg.append(novo, mk('p', 'mudo', 'Fica só neste aparelho, como as notas. Entra na planilha exportada.'));
+    corpo.append(mg);
+    if (ct.em) corpo.append(mk('p', 'mudo', `Contatos públicos pesquisados em ${dataBR(ct.em)}. Confira a fonte antes de usar.`));
+    det.append(corpo);
+    det.open = abertoContatos === r.id;
+    det.addEventListener('toggle', () => { if (det.open) abertoContatos = r.id; else if (abertoContatos === r.id) abertoContatos = null; });
+    return det;
   }
 
   function renderLista(R) {
@@ -473,13 +602,20 @@
     return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   function csvDe(ps) {
-    const cab = ['Projeto', 'Empresa', 'País', 'Local', 'Segmento', 'Tipo', 'Status', 'Checagem', 'Valor (US$ mi)', 'Valor (R$ mi)', 'Valor original', 'Data da notícia', 'Empregos', 'Fornecedores', 'Fonte', 'Minhas notas'];
+    const cab = ['Projeto', 'Empresa', 'País', 'Local', 'Segmento', 'Tipo', 'Status', 'Checagem', 'Valor (US$ mi)', 'Valor (R$ mi)', 'Valor original', 'Data da notícia', 'Empregos', 'Fornecedores', 'Fonte', 'Minhas notas', 'Canais oficiais', 'Pessoas citadas', 'Meus contatos'];
     const linhas = [cab];
     for (const p of ps) {
       const fs = dados.fornecedores.filter((f) => f.projeto_id === p.id).map((f) => `${f.empresa} (${f.status || '—'})`).join(' | ');
       linhas.push([p.nome_planta || p.titulo, p.empresa, p.pais_nome, p.local, p.setor, p.tipo, p.status, rotVerif(p),
         num(p.valor_usd_mi) === null ? '' : fmt1.format(num(p.valor_usd_mi)), reaisDe(p) === null ? '' : fmt1.format(reaisDe(p)), p.valor_texto || '',
-        dataBR(p.data), num(p.empregos) ?? '', fs, okUrl(p.fonte_url) ? p.fonte_url : '', notas[p.id] || '']);
+        dataBR(p.data), num(p.empregos) ?? '', fs, okUrl(p.fonte_url) ? p.fonte_url : '', notas[p.id] || '',
+        ...(() => {
+          const ct = contatosDe(p);
+          const canais = ct.canais.map((x) => [x.tipo, x.descricao, okUrl(x.url) ? x.url : '', okEmail(x.email) ? x.email : '', x.telefone || ''].filter(Boolean).join(' – ')).join(' | ');
+          const pessoas = ct.pessoas.map((x) => `${x.nome}${x.cargo ? ` (${x.cargo})` : ''}${x.organizacao ? ` – ${x.organizacao}` : ''}`).join(' | ');
+          const meus = (meusContatos[p.id] || []).map((m) => CAMPOS_CT.map((k) => m[k]).filter(Boolean).join(' – ')).join(' | ');
+          return [canais, pessoas, meus];
+        })()]);
     }
     return '﻿' + linhas.map((l) => l.map(celula).join(';')).join('\r\n');
   }
