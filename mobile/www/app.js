@@ -224,7 +224,7 @@
 
     const kp = $('#kpis'); kp.replaceChildren();
     const kpi = (l, v, n) => { const d = mk('div', 'kpi'); d.append(mk('p', 'l', l), mk('p', 'v', v), mk('p', 'n', n)); kp.append(d); };
-    kpi('Projetos', fmt.format(R.filtrados.length), `${new Set(R.filtrados.map((r) => r.pais_nome)).size} países`);
+    kpi('Projetos', fmt.format(R.filtrados.length), ((n) => `${n} ${n === 1 ? 'país' : 'países'}`)(new Set(R.filtrados.map((r) => r.pais_nome)).size));
     kpi('Valor anunciado', R.comValor ? dinheiro(R.total, R.moeda) : '—', R.reais ? 'em reais' : 'em dólares');
     kpi('Fornecimentos', fmt.format(R.contratos.length), `${conf_} confirmados · ${nconf_} não`);
     kpi('Empregos', R.empregos ? fmt.format(R.empregos) : '—', 'quando informados');
