@@ -236,7 +236,7 @@
       const proj = el("div");
       const tit = el("div", "tit");
       const a = el("a", null, p.titulo);
-      a.href = p.fonte_url; a.target = "_blank"; a.rel = "noopener noreferrer";
+      if (/^https?:\/\//i.test(String(p.fonte_url || ""))) a.href = p.fonte_url; a.target = "_blank"; a.rel = "noopener noreferrer";
       tit.appendChild(a);
       tit.appendChild(el("span", "origem", p.origem === "curado" ? "curado" : "auto"));
       proj.appendChild(tit);
@@ -271,7 +271,8 @@
     const cols = ["data", "titulo", "empresa", "pais", "local", "setor", "tipo", "status", "valor_texto",
       "moeda", "valor_usd_mi", "empregos", "fonte_nome", "fonte_url", "origem"];
     const esc = (v) => {
-      const s = v == null ? "" : String(v);
+      let s = v == null ? "" : String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // impede fórmulas no Excel
       return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     };
     const linhas = ordenar(filtrar()).map((p) => cols.map((c) => {

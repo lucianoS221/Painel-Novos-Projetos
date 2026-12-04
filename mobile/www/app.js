@@ -109,7 +109,7 @@
   const valorDe = (o) => (MOEDA === 'BRL' ? reaisDe(o) : num(o.valor_usd_mi));
   function calcular() {
     const projetos = dados.projetos.map((p) => ({ ...p, estados: lista(p.estados), fontes_extra: lista(p.fontes_extra) }));
-    const porProjeto = {};
+    const porProjeto = Object.create(null);
     for (const f of dados.fornecedores) (porProjeto[f.projeto_id] = porProjeto[f.projeto_id] || []).push(f);
     const termos = sem(F.busca).split(/\s+/).filter(Boolean);
     let limite = '';
@@ -132,7 +132,7 @@
     }).map((r) => ({ ...r, valor: valorDe(r), n_forn: (porProjeto[r.id] || []).length }));
     const reais = MOEDA === 'BRL';
     const vt = (r) => valorDe(r);
-    const proj = {}; for (const r of filtrados) proj[r.id] = r;
+    const proj = Object.create(null); for (const r of filtrados) proj[r.id] = r;
     const contratos = dados.fornecedores.filter((f) => proj[f.projeto_id] && (!F.uf_forn.length || F.uf_forn.includes(f.unidade_estado))).map((f) => {
       const p = proj[f.projeto_id]; const v = valorDe(f);
       const loc = [f.unidade_cidade, f.unidade_estado ? (UF[f.unidade_estado] || f.unidade_estado) : null, f.unidade_pais !== p.pais_nome ? f.unidade_pais : null].filter(Boolean).join(', ');
@@ -140,26 +140,26 @@
         unidade_txt: [f.unidade, loc].filter(Boolean).join(' · '), valor_txt: v === null ? (f.valor_texto || '') : dinheiro(v, MOEDA) };
     });
     const somaPor = (chaveFn) => {
-      const m = {};
+      const m = Object.create(null);
       for (const r of filtrados) for (const k of [].concat(chaveFn(r))) { const g = (m[k] = m[k] || { k, valor: 0, n: 0 }); g.n += 1; g.valor += vt(r) || 0; }
       return Object.values(m);
     };
     const umPais = F.pais.length === 1;
-    const topEmp = {};
+    const topEmp = Object.create(null);
     for (const r of filtrados) {
       const v = vt(r);
       if (!v || /contratante|prefeitura|governo|aneel|ex[eé]rcito|metr[oô] de/i.test(r.empresa)) continue;
       const n = String(r.empresa).replace(/\s*\(.*\)\s*$/, '');
       const g = (topEmp[n] = topEmp[n] || { k: n, valor: 0, n: 0 }); g.valor += v; g.n += 1;
     }
-    const venc = {};
+    const venc = Object.create(null);
     for (const c of contratos) {
       if (c.status === 'Perdeu') continue;
       const n = String(c.empresa).replace(/\s*\((cons[oó]rcio|l[ií]der).*\)\s*$/i, '');
       const g = (venc[n] = venc[n] || { k: n, conf: 0, nconf: 0 });
       if (c.confirmacao === 'Confirmado') g.conf += 1; else g.nconf += 1;
     }
-    const fset = {};
+    const fset = Object.create(null);
     for (const c of contratos) {
       const g = (fset[c.setor] = fset[c.setor] || { k: c.setor, conf: 0, nconf: 0, lost: 0 });
       g[classe(c.confirmacao)] += 1;
@@ -253,7 +253,7 @@
     $('#contagem').textContent = `${R.filtrados.length} de ${dados.projetos.length}`;
     const el = $('#lista'); el.replaceChildren();
     if (!R.filtrados.length) { el.append(mk('p', 'vazio', 'Nenhum projeto com esses filtros.')); return; }
-    const porProj = {}; for (const c of R.contratos) (porProj[c.projeto_id] = porProj[c.projeto_id] || []).push(c);
+    const porProj = Object.create(null); for (const c of R.contratos) (porProj[c.projeto_id] = porProj[c.projeto_id] || []).push(c);
     const ordem = $('#ordem').value;
     const ord = R.filtrados.slice().sort((a, b) => {
       if (ordem === 'valor') return (num(b.valor_usd_mi) ?? -1) - (num(a.valor_usd_mi) ?? -1);
@@ -294,7 +294,7 @@
     const el = $('#grupos'); el.replaceChildren();
     if (!R.contratos.length) { el.append(mk('p', 'vazio', 'Nenhum fornecimento para esses filtros.')); return; }
     const chave = { setor: (c) => c.setor, empresa: (c) => c.empresa, uf: (c) => (c.unidade_estado ? estadoRot(c.unidade_estado) : 'Estado não informado') }[grp];
-    const g = {}; for (const c of R.contratos) (g[chave(c)] = g[chave(c)] || []).push(c);
+    const g = Object.create(null); for (const c of R.contratos) (g[chave(c)] = g[chave(c)] || []).push(c);
     Object.keys(g).sort((a, b) => g[b].length - g[a].length || a.localeCompare(b, 'pt-BR')).forEach((k, i) => {
       const cs = g[k];
       const d = mk('details', 'grp'); d.open = i < 2;
@@ -306,7 +306,7 @@
       d.append(s);
       if (grp === 'empresa') cs.forEach((c) => d.append(cartao(c, true)));
       else {
-        const pp = {}; for (const c of cs) (pp[c.projeto_id] = pp[c.projeto_id] || []).push(c);
+        const pp = Object.create(null); for (const c of cs) (pp[c.projeto_id] = pp[c.projeto_id] || []).push(c);
         for (const id of Object.keys(pp)) {
           const b = mk('div', 'gproj'); const p0 = pp[id][0];
           b.append(mk('h4', null, p0.projeto), mk('p', null, [p0.local, p0.pais_nome, grp === 'uf' ? p0.setor : null].filter(Boolean).join(' · ')));
@@ -322,7 +322,7 @@
   const ROT = { pais: 'País', estado: 'Estado do projeto', setor: 'Segmento', tipo: 'Tipo', status: 'Status', uf_forn: 'Estado do fornecedor' };
   const nFiltros = () => Object.keys(ROT).reduce((s, k) => s + F[k].length, 0) + (F.periodo ? 1 : 0);
   function opcoes(k) {
-    const cont = {}, grupo = {};
+    const cont = Object.create(null), grupo = Object.create(null);
     const add = (v, gr) => { if (!v) return; cont[v] = (cont[v] || 0) + 1; if (gr) grupo[v] = gr; };
     if (k === 'uf_forn') for (const f of dados.fornecedores) add(f.unidade_estado, f.unidade_pais);
     else if (k === 'estado') { for (const p of dados.projetos) if (!F.pais.length || F.pais.includes(p.pais_nome)) for (const e of lista(p.estados)) add(e, p.pais_nome); }

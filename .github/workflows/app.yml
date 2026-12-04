@@ -2,6 +2,7 @@ name: App de celular (Android + web app)
 
 on:
   push:
+    branches: ["claude/jolly-bardeen-ulgg0g"]
     paths: ["mobile/**", "data/app.json", ".github/workflows/app.yml"]
   workflow_dispatch:
 
