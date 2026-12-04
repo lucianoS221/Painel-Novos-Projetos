@@ -113,7 +113,7 @@
     for (const f of dados.fornecedores) (porProjeto[f.projeto_id] = porProjeto[f.projeto_id] || []).push(f);
     const termos = sem(F.busca).split(/\s+/).filter(Boolean);
     let limite = '';
-    if (F.periodo) { const d = new Date(); d.setDate(d.getDate() - Number(F.periodo)); limite = d.toISOString().slice(0, 10); }
+    { const d = new Date(); d.setDate(d.getDate() - (Number(F.periodo) || 730)); limite = d.toISOString().slice(0, 10); } // o app acompanha os últimos 24 meses
     const filtrados = projetos.filter((r) => {
       const fs = porProjeto[r.id] || [];
       if (F.pais.length && !F.pais.includes(r.pais_nome)) return false;
@@ -355,7 +355,7 @@
     }
     const g = mk('div', 'fgrupo'); g.append(mk('h3', null, 'Período'));
     const ops = mk('div', 'opcoes');
-    [['', 'Qualquer data'], ['30', '30 dias'], ['90', '90 dias'], ['180', '6 meses'], ['365', '12 meses']].forEach(([v, t]) => {
+    [['', '24 meses'], ['30', '30 dias'], ['90', '90 dias'], ['180', '6 meses'], ['365', '12 meses']].forEach(([v, t]) => {
       const b = mk('button', 'op', t); b.setAttribute('aria-pressed', String(F.periodo === v));
       b.onclick = () => { F.periodo = v; salvarFiltros(); renderFolha(); render(); };
       ops.append(b);

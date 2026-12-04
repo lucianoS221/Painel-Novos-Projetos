@@ -24,6 +24,7 @@ app no celular  ─ ao abrir (no máximo a cada 6 h) ou no botão ⟳ baixa data
 
 O app tem as mesmas funções do painel:
 
+- Acompanha projetos com notícias nos **últimos 24 meses**.
 - Filtros de **várias opções ao mesmo tempo**: país, **estado do projeto**, segmento, tipo, status e
   **estado da unidade do fornecedor** (ex.: Andritz — Curitiba/PR nos projetos de celulose, Pomerode/SC no de ração).
 - Valores em **US$** por padrão, com o botão **R$** para converter tudo para reais (câmbio aproximado); o valor original, na moeda do projeto, aparece logo abaixo.
@@ -41,7 +42,7 @@ ser compartilhado pelo menu **Share**).
 
 ### Segmentos
 
-Mineração · Siderurgia e metalurgia · Portos e logística · Automotivo e autopeças · Ferroviário e mobilidade ·
+Mineração · Siderurgia · Metalurgia · Portos · Logística · Automotivo e autopeças · Ferroviário e mobilidade ·
 Papel e celulose · Energia e equipamentos elétricos · Petróleo, gás e petroquímica · Química e fertilizantes ·
 Alimentos e bebidas · Farmacêutico e saúde · Eletroeletrônicos e tecnologia · Aeroespacial e defesa ·
 Materiais de construção · Máquinas e bens de capital · Naval e offshore · Têxtil e bens de consumo.
