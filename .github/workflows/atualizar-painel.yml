@@ -1,0 +1,54 @@
+name: Atualizar painel de projetos
+
+on:
+  schedule:
+    - cron: "17 9 * * *"   # todo dia às 09:17 UTC (06:17 em Brasília)
+  workflow_dispatch:        # permite rodar manualmente pela aba Actions
+  push:
+    branches: [main]
+    paths: ["data/curados.json", "coletor/**", "index.html", "assets/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: painel
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Coletar notícias e atualizar data/projetos.json
+        run: python coletor/coletar.py
+
+      - name: Salvar dados no repositório
+        run: |
+          git config user.name "painel-bot"
+          git config user.email "painel-bot@users.noreply.github.com"
+          git add data/projetos.json
+          git diff --cached --quiet || git commit -m "Atualiza projetos ($(date -u +%Y-%m-%d))"
+          git push
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+  publicar:
+    needs: coletar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

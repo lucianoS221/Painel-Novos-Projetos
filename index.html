@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel de Projetos LatAm</title>
+  <meta name="description" content="Novas plantas, investimentos industriais e concorrências vencidas por fabricantes na América Latina.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="topo">
+    <div>
+      <h1>Novos projetos industriais · América Latina</h1>
+      <p class="sub">Novas plantas, ampliações, investimentos e concorrências vencidas por fabricantes.
+        <span id="atualizado"></span></p>
+    </div>
+    <button id="tema" class="btn-ghost" type="button" aria-label="Alternar tema claro/escuro">◐ Tema</button>
+  </header>
+
+  <section class="filtros" aria-label="Filtros">
+    <input id="f-busca" type="search" placeholder="Buscar empresa, local, palavra…" aria-label="Buscar">
+    <select id="f-pais" aria-label="País"><option value="">Todos os países</option></select>
+    <select id="f-setor" aria-label="Setor industrial"><option value="">Todos os setores</option></select>
+    <select id="f-tipo" aria-label="Tipo de projeto"><option value="">Todos os tipos</option></select>
+    <select id="f-status" aria-label="Status"><option value="">Todos os status</option></select>
+    <select id="f-periodo" aria-label="Período">
+      <option value="">Qualquer data</option>
+      <option value="30">Últimos 30 dias</option>
+      <option value="90">Últimos 90 dias</option>
+      <option value="180">Últimos 6 meses</option>
+      <option value="365">Últimos 12 meses</option>
+    </select>
+    <select id="f-origem" aria-label="Origem">
+      <option value="">Curados + automáticos</option>
+      <option value="curado">Só curados (verificados)</option>
+      <option value="automatico">Só automáticos (notícias)</option>
+    </select>
+    <button id="limpar" class="btn-ghost" type="button">Limpar filtros</button>
+  </section>
+
+  <section class="kpis" aria-label="Resumo">
+    <div class="kpi"><span class="kpi-rot">Projetos</span><strong id="k-qtd">–</strong></div>
+    <div class="kpi"><span class="kpi-rot">Valor anunciado (US$)</span><strong id="k-valor">–</strong><small id="k-valor-obs"></small></div>
+    <div class="kpi"><span class="kpi-rot">Empregos anunciados</span><strong id="k-empregos">–</strong></div>
+    <div class="kpi"><span class="kpi-rot">Concorrências vencidas</span><strong id="k-conc">–</strong></div>
+  </section>
+
+  <section class="graficos">
+    <figure class="cartao">
+      <figcaption>Valor anunciado por setor industrial <span class="unid">US$ milhões</span></figcaption>
+      <div id="g-setor" class="barras" role="list"></div>
+    </figure>
+    <figure class="cartao">
+      <figcaption>Projetos por país <span class="unid">quantidade</span></figcaption>
+      <div id="g-pais" class="barras" role="list"></div>
+    </figure>
+  </section>
+
+  <section class="cartao lista">
+    <div class="lista-topo">
+      <h2>Projetos <span id="contagem" class="unid"></span></h2>
+      <button id="csv" class="btn" type="button">Exportar CSV</button>
+    </div>
+    <div class="tabela-wrap">
+      <table id="tabela">
+        <thead>
+          <tr>
+            <th data-ord="data">Data</th>
+            <th data-ord="empresa">Projeto / empresa</th>
+            <th data-ord="pais">País / local</th>
+            <th data-ord="setor">Setor</th>
+            <th data-ord="tipo">Tipo · status</th>
+            <th data-ord="valor_usd_mi" class="num">US$ mi</th>
+            <th data-ord="empregos" class="num">Empregos</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <p id="vazio" class="vazio" hidden>Nenhum projeto com esses filtros.</p>
+    </div>
+    <p class="nota">Valores convertidos para US$ com câmbio aproximado (configurável em <code>coletor/config.py</code>).
+      Projetos <b>curados</b> foram verificados manualmente; <b>automáticos</b> vêm de notícias e podem conter erros de classificação — confira sempre a fonte.</p>
+  </section>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+  <script src="assets/app.js"></script>
+</body>
+</html>
