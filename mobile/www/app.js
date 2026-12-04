@@ -6,7 +6,8 @@
   const REMOTO = 'https://raw.githubusercontent.com/lucianos221/painel-novos-projetos/HEAD/data/app.json';
   const EMBUTIDO = 'dados.json';
   const INTERVALO_MS = 6 * 60 * 60 * 1000;
-  const K = { dados: 'pp-dados', verif: 'pp-verificado-em', vistos: 'pp-vistos', filtros: 'pp-filtros', moeda: 'pp-moeda' };
+  const K = { dados: 'pp-dados', verif: 'pp-verificado-em', vistos: 'pp-vistos', filtros: 'pp-filtros', moeda: 'pp-moeda',
+    favs: 'pp-salvos', notas: 'pp-notas', interesses: 'pp-interesses', snap: 'pp-salvos-snap' };
 
   const ls = {
     get(k, def) { try { const v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch { return def; } },
@@ -42,10 +43,27 @@
   const statusVerif = (r) => { let v = r && r.verificacao; if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = null; } } return v && typeof v === 'object' ? String(v.status || '') : ''; };
   const rotVerif = (r) => (statusVerif(r) === 'verificado' ? 'Verificado' : 'Em verificação');
   const reprovado = (r) => statusVerif(r) === 'reprovado';
+  const cancelado = (r) => /cancelad/i.test(String(r && r.status || ''));
+  const hojeMenos = (dias) => { const d = new Date(); d.setDate(d.getDate() - dias); return d.toISOString().slice(0, 10); };
+  // Centro aproximado de cada país, para projetos ainda sem coordenada.
+  const CENTRO = { 'Brasil': [-15.8, -47.9], 'México': [19.43, -99.13], 'Argentina': [-34.6, -58.4], 'Chile': [-33.45, -70.65], 'Colômbia': [4.7, -74.07], 'Peru': [-12.05, -77.04],
+    'Uruguai': [-34.9, -56.16], 'Paraguai': [-25.3, -57.6], 'Equador': [-0.18, -78.47], 'Bolívia': [-16.5, -68.15], 'Costa Rica': [9.93, -84.08], 'Panamá': [8.98, -79.52],
+    'Rep. Dominicana': [18.48, -69.9], 'Guatemala': [14.63, -90.51], 'El Salvador': [13.69, -89.22], 'Honduras': [14.07, -87.19] };
+  const coordDe = (r) => {
+    const c = lista(r.coord);
+    if (c.length === 2 && isFinite(c[0]) && isFinite(c[1]) && Math.abs(c[0]) <= 90 && Math.abs(c[1]) <= 180) return { c: [Number(c[0]), Number(c[1])], aprox: r.coord_aprox === true };
+    return CENTRO[r.pais_nome] ? { c: CENTRO[r.pais_nome], aprox: true } : null;
+  };
 
   // ---------- estado ----------
   let dados = null;
   let novos = new Set();
+  let alterados = new Set(); // projetos salvos que mudaram desde a última visita
+  let favs = new Set(lista(ls.get(K.favs, [])).filter((v) => typeof v === 'string'));
+  let notas = (() => { const n = ls.get(K.notas, {}); const o = Object.create(null); if (n && typeof n === 'object') for (const k of Object.keys(n)) if (typeof n[k] === 'string') o[k] = n[k]; return o; })();
+  let interesses = lista(ls.get(K.interesses, [])).filter((v) => typeof v === 'string');
+  const assinatura = (p) => [p.data, p.status, p.valor_usd_mi, statusVerif(p), (dados ? dados.fornecedores.filter((f) => f.projeto_id === p.id).length : 0)].join('|');
+  const salvarSnap = () => { if (!dados) return; const s = {}; for (const p of dados.projetos) if (favs.has(p.id)) s[p.id] = assinatura(p); ls.set(K.snap, s); };
   const F0 = { pais: [], estado: [], setor: [], tipo: [], status: [], uf_forn: [], verif: [], periodo: '', busca: '' };
   const PERIODOS = ['', '30', '90', '180', '365'];
   const limparFiltros = (x) => {
@@ -58,6 +76,9 @@
   };
   let F = limparFiltros(ls.get(K.filtros, {}));
   let aba = 'projetos';
+  let ultimoR = null; // último cálculo (para exportar o que está na tela)
+  let mapaSel = null; // ponto escolhido no mapa
+  let mapaVB = null;  // enquadramento atual do mapa [x, y, largura, altura]
   let grp = 'setor';
   const salvarFiltros = () => ls.set(K.filtros, F);
 
@@ -76,6 +97,8 @@
     const ids = d.projetos.map((p) => p.id);
     if (vistos === null) { ls.set(K.vistos, ids); novos = new Set(); }
     else { const v = new Set(vistos); novos = new Set(ids.filter((i) => !v.has(i))); }
+    const snap = ls.get(K.snap, {}) || {};
+    alterados = new Set(d.projetos.filter((p) => favs.has(p.id) && typeof snap[p.id] === 'string' && snap[p.id] !== assinatura(p)).map((p) => p.id));
     if (origem === 'remoto' && novos.size) aviso(`${novos.size} ${novos.size === 1 ? 'projeto novo' : 'projetos novos'} desde a última vez`);
     render();
     return true;
@@ -142,14 +165,14 @@
       if (F.verif.length && !F.verif.includes(rotVerif(r))) return false;
       if (limite && (r.data || F.periodo) && String(r.data || '') < limite) return false;
       if (termos.length) {
-        const alvo = sem([r.titulo, r.nome_planta, r.empresa, r.local, r.pais_nome, r.estados.join(' '), r.setor, r.resumo,
+        const alvo = sem([r.titulo, r.nome_planta, r.empresa, r.local, r.pais_nome, r.estados.join(' '), r.setor, r.resumo, notas[r.id] || '',
           fs.map((f) => `${f.empresa} ${f.escopo} ${f.unidade || ''} ${f.unidade_cidade || ''}`).join(' ')].join(' '));
         if (!termos.every((t) => alvo.includes(t))) return false;
       }
       return true;
     }).map((r) => ({ ...r, valor: valorDe(r), n_forn: (porProjeto[r.id] || []).length }));
     const reais = MOEDA === 'BRL';
-    const vt = (r) => valorDe(r);
+    const vt = (r) => (cancelado(r) ? null : valorDe(r)); // projeto cancelado não entra nas somas
     const proj = Object.create(null); for (const r of filtrados) proj[r.id] = r;
     const contratos = dados.fornecedores.filter((f) => proj[f.projeto_id] && (!F.uf_forn.length || F.uf_forn.includes(f.unidade_estado))).map((f) => {
       const p = proj[f.projeto_id]; const v = valorDe(f);
@@ -271,10 +294,106 @@
     barras($('#g-local'), R.porLocal, { segs: [{ c: 'n', cor: 'var(--barra)' }], rot: (r) => (R.umPais ? estadoRot(r.k) : r.k), val: (r) => fmt.format(r.n),
       ativo: (r) => (R.umPais ? F.estado : F.pais).includes(r.k), clique: (r) => { if (r.k !== 'Não informado') alterna(R.umPais ? 'estado' : 'pais', r.k); } });
 
+    renderNovidades();
     renderLista(R);
+    renderSalvos();
+    const chaveFiltro = JSON.stringify([F.pais, F.estado, F.setor, F.tipo, F.status, F.uf_forn, F.verif, F.periodo, F.busca]);
+    renderMapa(R, chaveFiltro !== desenhar.ultimoFiltro); desenhar.ultimoFiltro = chaveFiltro;
+    ultimoR = R;
     barras($('#g-venc'), R.venc, { segs: [{ c: 'conf', cor: 'var(--conf)' }, { c: 'nconf', cor: 'var(--nconf)' }], val: (r) => `${r.t}`, clique: (r) => buscar(r.k) });
     barras($('#g-forn-setor'), R.fset, { segs: [{ c: 'conf', cor: 'var(--conf)' }, { c: 'nconf', cor: 'var(--nconf)' }, { c: 'lost', cor: 'var(--lost)' }], val: (r) => `${r.t}`, ativo: (r) => F.setor.includes(r.k), clique: (r) => alterna('setor', r.k) });
     renderGrupos(R);
+  }
+
+  // Contratos (fornecedores) prontos para exibir, sem depender dos filtros — usados em Salvos e no Mapa.
+  function contratosDe(p) {
+    return dados.fornecedores.filter((f) => f.projeto_id === p.id).map((f) => {
+      const v = valorDe(f);
+      const loc = [f.unidade_cidade, f.unidade_estado ? (UF[f.unidade_estado] || f.unidade_estado) : null, f.unidade_pais !== p.pais_nome ? f.unidade_pais : null].filter(Boolean).join(', ');
+      return { ...f, confirmacao: conf(f.status), projeto: p.nome_planta || p.titulo, setor: p.setor, pais_nome: p.pais_nome, local: p.local,
+        unidade_txt: [f.unidade, loc].filter(Boolean).join(' · '), valor_txt: v === null ? (f.valor_texto || '') : dinheiro(v, MOEDA),
+        original: v !== null && f.moeda && f.moeda !== MOEDA && f.valor_texto ? f.valor_texto : '' };
+    });
+  }
+  const prep = (p) => ({ ...p, estados: lista(p.estados), fontes_extra: lista(p.fontes_extra), valor: valorDe(p) });
+
+  // Linha do tempo: eventos registrados na checagem/atualizações + contratos dos fornecedores + notícia mais recente.
+  function linhaDoTempo(r, fs) {
+    const ev = [];
+    for (const h of lista(r.historico)) if (h && h.data && h.evento) ev.push({ d: String(h.data).slice(0, 10), t: String(h.evento) });
+    for (const f of fs) if (f.data) ev.push({ d: String(f.data).slice(0, 10), t: `${f.empresa} — ${f.status || 'fornecedor'}${f.escopo ? `: ${f.escopo}` : ''}` });
+    if (r.data) ev.push({ d: String(r.data).slice(0, 10), t: `Notícia mais recente · ${r.status || ''}`.trim() });
+    const vistos = new Set();
+    return ev.filter((e) => { const k = e.d + e.t; if (vistos.has(k)) return false; vistos.add(k); return true; })
+      .sort((a, b) => b.d.localeCompare(a.d)).slice(0, 15);
+  }
+
+  function botaoSalvar(r) {
+    const b = mk('button', 'estrela', favs.has(r.id) ? '★' : '☆');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(favs.has(r.id)));
+    b.setAttribute('aria-label', favs.has(r.id) ? 'Remover dos salvos' : 'Salvar projeto');
+    b.addEventListener('click', () => {
+      if (favs.has(r.id)) favs.delete(r.id); else favs.add(r.id);
+      ls.set(K.favs, [...favs]);
+      const snap = ls.get(K.snap, {}) || {}; if (favs.has(r.id)) snap[r.id] = assinatura(r); else delete snap[r.id]; ls.set(K.snap, snap);
+      aviso(favs.has(r.id) ? 'Projeto salvo. Veja na aba Salvos.' : 'Removido dos salvos.');
+      render();
+    });
+    return b;
+  }
+
+  function cartaoProjeto(r, fsIn) {
+    const fs = (fsIn || []).slice().sort((a, b) => ORDEM_CONF.indexOf(a.confirmacao) - ORDEM_CONF.indexOf(b.confirmacao));
+    const c = mk('article', 'proj');
+    const meta = mk('div', 'proj-meta');
+    if (novos.has(r.id)) meta.append(mk('span', 'tag novo', 'Novo'));
+    if (alterados.has(r.id)) meta.append(mk('span', 'tag novo', 'Atualizado'));
+    meta.append(statusVerif(r) === 'verificado' ? mk('span', 'tag verif', 'Verificado ✓') : mk('span', 'tag pend', 'Em verificação'));
+    meta.append(mk('span', null, dataBR(r.data)), mk('span', 'tag', r.tipo), mk('span', cancelado(r) ? 'tag cancel' : 'tag', r.status), mk('span', null, r.setor));
+    const topo = mk('div', 'proj-topo'); topo.append(meta, botaoSalvar(r));
+    c.append(topo, mk('h3', null, r.nome_planta || r.titulo));
+    const onde = [...new Set([r.local, r.estados.length ? r.estados.map((e) => UF[e] || e).join('/') : null, r.pais_nome].filter(Boolean))].join(', ');
+    c.append(mk('p', 'sub', [r.empresa, onde].filter(Boolean).join(' · ')));
+    const v = mk('p', cancelado(r) ? 'val riscado' : 'val', dinheiro(r.valor, MOEDA));
+    if (r.valor_texto && r.valor === null) v.append(mk('small', null, r.valor_texto));
+    else if (r.valor_texto && r.moeda && r.moeda !== MOEDA) v.append(mk('small', null, `original: ${r.valor_texto}`));
+    if (cancelado(r)) v.append(mk('small', null, 'cancelado — fora das somas'));
+    if (num(r.empregos)) v.append(mk('small', null, `${fmt.format(r.empregos)} empregos`));
+    c.append(v);
+    if (r.nome_planta && r.titulo) c.append(mk('p', 'res', r.titulo));
+    if (r.resumo) c.append(mk('p', 'res', r.resumo));
+    const extras = [r.inicio_operacao ? `Início de operação: ${r.inicio_operacao}` : null, r.capacidade ? `Capacidade: ${r.capacidade}` : null].filter(Boolean).join(' · ');
+    if (extras) c.append(mk('p', 'sub', extras));
+    const fo = mk('p', 'fontes'); fo.append(mk('span', null, 'Fontes: '), link(r.fonte_url, r.fonte_nome || 'link'));
+    for (const x of r.fontes_extra) if (x && okUrl(x.url)) fo.append(mk('span', null, ' · '), link(x.url, x.nome || 'link'));
+    c.append(fo);
+    const det = mk('details', 'sups');
+    const nc = fs.filter((x) => x.confirmacao === 'Confirmado').length;
+    det.append(mk('summary', null, fs.length ? `Quem fornece o quê · ${fs.length} (${nc} confirmado${nc === 1 ? '' : 's'})` : 'Nenhum fornecedor público ainda'));
+    fs.forEach((x) => det.append(cartao(x, false)));
+    c.append(det);
+    const ev = linhaDoTempo(r, fs);
+    if (ev.length > 1) {
+      const lt = mk('details', 'sups');
+      lt.append(mk('summary', null, `Linha do tempo · ${ev.length}`));
+      const ol = mk('ol', 'tempo');
+      for (const e of ev) { const li = mk('li'); li.append(mk('time', null, dataBR(e.d)), mk('span', null, e.t)); ol.append(li); }
+      lt.append(ol); c.append(lt);
+    }
+    const dn = mk('details', 'sups notas');
+    dn.append(mk('summary', null, notas[r.id] ? 'Minhas notas ✎' : 'Minhas notas'));
+    const ta = mk('textarea'); ta.value = notas[r.id] || ''; ta.rows = 3; ta.maxLength = 4000;
+    ta.placeholder = 'Ex.: contato do comprador, próxima ação… (fica só neste aparelho)';
+    ta.setAttribute('aria-label', `Notas sobre ${r.nome_planta || r.titulo}`);
+    let t;
+    ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => {
+      const txt = ta.value.trim(); if (txt) notas[r.id] = ta.value; else delete notas[r.id];
+      ls.set(K.notas, notas); dn.querySelector('summary').textContent = txt ? 'Minhas notas ✎' : 'Minhas notas';
+    }, 400); });
+    dn.open = !!notas[r.id] && aba === 'salvos';
+    dn.append(ta); c.append(dn);
+    return c;
   }
 
   function renderLista(R) {
@@ -288,36 +407,178 @@
       if (ordem === 'forn') return (porProj[b.id] || []).length - (porProj[a.id] || []).length || String(b.data || '').localeCompare(String(a.data || ''));
       return String(b.data || '').localeCompare(String(a.data || ''));
     });
-    for (const r of ord) {
-      const c = mk('article', 'proj');
-      const meta = mk('div', 'proj-meta');
-      if (novos.has(r.id)) meta.append(mk('span', 'tag novo', 'Novo'));
-      meta.append(statusVerif(r) === 'verificado' ? mk('span', 'tag verif', 'Verificado ✓') : mk('span', 'tag pend', 'Em verificação'));
-      meta.append(mk('span', null, dataBR(r.data)), mk('span', 'tag', r.tipo), mk('span', 'tag', r.status), mk('span', null, r.setor));
-      c.append(meta, mk('h3', null, r.nome_planta || r.titulo));
-      const onde = [...new Set([r.local, r.estados.length ? r.estados.map((e) => UF[e] || e).join('/') : null, r.pais_nome].filter(Boolean))].join(', ');
-      c.append(mk('p', 'sub', [r.empresa, onde].filter(Boolean).join(' · ')));
-      const v = mk('p', 'val', dinheiro(r.valor, MOEDA));
-      if (r.valor_texto && r.valor === null) v.append(mk('small', null, r.valor_texto));
-      else if (r.valor_texto && r.moeda && r.moeda !== MOEDA) v.append(mk('small', null, `original: ${r.valor_texto}`));
-      if (num(r.empregos)) v.append(mk('small', null, `${fmt.format(r.empregos)} empregos`));
-      c.append(v);
-      if (r.nome_planta && r.titulo) c.append(mk('p', 'res', r.titulo));
-      if (r.resumo) c.append(mk('p', 'res', r.resumo));
-      const extras = [r.inicio_operacao ? `Início de operação: ${r.inicio_operacao}` : null, r.capacidade ? `Capacidade: ${r.capacidade}` : null].filter(Boolean).join(' · ');
-      if (extras) c.append(mk('p', 'sub', extras));
-      const fo = mk('p', 'fontes'); fo.append(mk('span', null, 'Fontes: '), link(r.fonte_url, r.fonte_nome || 'link'));
-      for (const x of r.fontes_extra) if (x && okUrl(x.url)) fo.append(mk('span', null, ' · '), link(x.url, x.nome || 'link'));
-      c.append(fo);
-      const fs = (porProj[r.id] || []).sort((a, b) => ORDEM_CONF.indexOf(a.confirmacao) - ORDEM_CONF.indexOf(b.confirmacao));
-      const det = mk('details', 'sups');
-      const nc = fs.filter((x) => x.confirmacao === 'Confirmado').length;
-      det.append(mk('summary', null, fs.length ? `Quem fornece o quê · ${fs.length} (${nc} confirmado${nc === 1 ? '' : 's'})` : 'Nenhum fornecedor público ainda'));
-      fs.forEach((x) => det.append(cartao(x, false)));
-      c.append(det);
-      el.append(c);
+    for (const r of ord) el.append(cartaoProjeto(r, porProj[r.id] || []));
+  }
+
+  // ---------- novidades e resumo da semana ----------
+  function renderNovidades() {
+    const el = $('#novidades'); el.replaceChildren();
+    const ativos = dados.projetos.filter((p) => !reprovado(p));
+    const porId = Object.create(null); for (const p of ativos) porId[p.id] = p;
+    const interessa = (p) => !interesses.length || interesses.includes(p.setor);
+    const nov = ativos.filter((p) => novos.has(p.id));
+    const novInt = nov.filter(interessa);
+    const alt = [...alterados].map((i) => porId[i]).filter(Boolean);
+    const limite = hojeMenos(7);
+    const semana = ativos.filter((p) => String(p.data || '') >= limite && interessa(p));
+    if (!nov.length && !alt.length && !semana.length) { el.hidden = true; return; }
+    el.hidden = false;
+    const item = (p, extra) => {
+      const b = mk('button', 'nov-item'); b.type = 'button';
+      b.append(mk('span', 'nov-t', p.nome_planta || p.titulo), mk('span', 'nov-s', [p.empresa, p.pais_nome, extra].filter(Boolean).join(' · ')));
+      b.addEventListener('click', () => buscar(String(p.nome_planta || p.titulo || p.empresa)));
+      return b;
+    };
+    if (nov.length) {
+      el.append(mk('h2', null, `${nov.length} ${nov.length === 1 ? 'projeto novo' : 'projetos novos'} desde sua última visita`));
+      if (interesses.length) el.append(mk('p', 'mudo', `${novInt.length} nos seus setores de interesse`));
+      (interesses.length ? novInt : nov).slice(0, 5).forEach((p) => el.append(item(p, p.setor)));
+    }
+    if (alt.length) {
+      el.append(mk('h2', null, `${alt.length} ${alt.length === 1 ? 'salvo mudou' : 'salvos mudaram'}`));
+      alt.slice(0, 5).forEach((p) => el.append(item(p, `agora: ${p.status}`)));
+    }
+    if (semana.length) {
+      const soma = semana.reduce((s, p) => s + (cancelado(p) ? 0 : (valorDe(p) || 0)), 0);
+      el.append(mk('h2', null, `Resumo dos últimos 7 dias${interesses.length ? ' (seus setores)' : ''}`));
+      const set = Object.create(null); for (const p of semana) set[p.setor] = (set[p.setor] || 0) + 1;
+      const top = Object.entries(set).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k} (${n})`).join(', ');
+      el.append(mk('p', 'res', `${semana.length} ${semana.length === 1 ? 'projeto com notícia' : 'projetos com notícias'}${soma ? `, somando ${dinheiro(soma, MOEDA)}` : ''}. Mais ativos: ${top}.`));
+      semana.slice().sort((a, b) => (valorDe(b) || 0) - (valorDe(a) || 0)).slice(0, 3).forEach((p) => el.append(item(p, valorDe(p) ? dinheiro(valorDe(p), MOEDA) : null)));
     }
   }
+
+  // ---------- salvos ----------
+  function renderSalvos() {
+    const el = $('#salvos'); el.replaceChildren();
+    const ps = dados.projetos.filter((p) => favs.has(p.id) && !reprovado(p)).map(prep)
+      .sort((a, b) => (alterados.has(b.id) - alterados.has(a.id)) || String(b.data || '').localeCompare(String(a.data || '')));
+    $('#contagem-salvos').textContent = ps.length ? `${ps.length}` : '';
+    const n = $('#n-salvos'); n.hidden = !alterados.size; n.textContent = alterados.size;
+    if (!ps.length) el.append(mk('p', 'vazio', 'Nenhum projeto salvo ainda. Toque na estrela ☆ de um projeto para acompanhá-lo aqui.'));
+    for (const p of ps) el.append(cartaoProjeto(p, contratosDe(p)));
+    const it = $('#interesses'); it.replaceChildren();
+    const setores = [...new Set(dados.projetos.map((p) => p.setor).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    for (const s of setores) {
+      const b = mk('button', 'op', s); b.type = 'button'; b.setAttribute('aria-pressed', String(interesses.includes(s)));
+      b.addEventListener('click', () => { interesses = interesses.includes(s) ? interesses.filter((x) => x !== s) : [...interesses, s]; ls.set(K.interesses, interesses); render(); });
+      it.append(b);
+    }
+  }
+
+  // ---------- exportar (CSV para Excel/Planilhas) ----------
+  const celula = (v) => {
+    let s = v === null || v === undefined ? '' : String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // evita fórmulas ao abrir no Excel
+    return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  function csvDe(ps) {
+    const cab = ['Projeto', 'Empresa', 'País', 'Local', 'Segmento', 'Tipo', 'Status', 'Checagem', 'Valor (US$ mi)', 'Valor (R$ mi)', 'Valor original', 'Data da notícia', 'Empregos', 'Fornecedores', 'Fonte', 'Minhas notas'];
+    const linhas = [cab];
+    for (const p of ps) {
+      const fs = dados.fornecedores.filter((f) => f.projeto_id === p.id).map((f) => `${f.empresa} (${f.status || '—'})`).join(' | ');
+      linhas.push([p.nome_planta || p.titulo, p.empresa, p.pais_nome, p.local, p.setor, p.tipo, p.status, rotVerif(p),
+        num(p.valor_usd_mi) === null ? '' : fmt1.format(num(p.valor_usd_mi)), reaisDe(p) === null ? '' : fmt1.format(reaisDe(p)), p.valor_texto || '',
+        dataBR(p.data), num(p.empregos) ?? '', fs, okUrl(p.fonte_url) ? p.fonte_url : '', notas[p.id] || '']);
+    }
+    return '﻿' + linhas.map((l) => l.map(celula).join(';')).join('\r\n');
+  }
+  async function exportar(ps, nome) {
+    if (!ps.length) { aviso('Nada para exportar com esses filtros.'); return; }
+    const texto = csvDe(ps);
+    const arq = `${nome}-${new Date().toISOString().slice(0, 10)}.csv`;
+    try {
+      const P = window.Capacitor && window.Capacitor.Plugins;
+      if (P && P.Filesystem && P.Share) { // app Android
+        const w = await P.Filesystem.writeFile({ path: arq, data: texto, directory: 'CACHE', encoding: 'utf8' });
+        await P.Share.share({ title: 'Projetos industriais', url: w.uri, dialogTitle: 'Enviar planilha' });
+        return;
+      }
+      const file = typeof File === 'function' ? new File([texto], arq, { type: 'text/csv' }) : null;
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Projetos industriais' }); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], { type: 'text/csv;charset=utf-8' })); a.download = arq;
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      aviso(`Planilha com ${ps.length} projetos gerada.`);
+    } catch (e) {
+      if (!(e && (e.name === 'AbortError' || /cancel/i.test(String(e.message))))) aviso('Não foi possível exportar agora.');
+    }
+  }
+
+  // ---------- mapa (offline: contornos embutidos em mapa-dados.js) ----------
+  const NS = 'http://www.w3.org/2000/svg';
+  const svgEl = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
+  const projetar = ([lat, lon]) => { const M = window.MAPA; return [(lon - M.lon0) * M.k * M.cosk, (M.lat1 - lat) * M.k]; };
+  let mapaPontos = [];
+  function enquadrar(pts) {
+    const M = window.MAPA;
+    if (!pts.length) return [0, 0, M.w, M.h];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+    const w = Math.max(x1 - x0, 60) * 1.25, h = Math.max(y1 - y0, 60) * 1.25;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    return [cx - w / 2, cy - h / 2, w, h];
+  }
+  function aplicarVB() { if (mapaVB) $('#mapa').setAttribute('viewBox', mapaVB.map((n) => n.toFixed(1)).join(' ')); desenharPontos(); }
+  function desenharPontos() {
+    const g = $('#mapa').querySelector('#pontos'); if (!g) return;
+    g.replaceChildren();
+    // Tamanho dos pontos em pixels de tela, qualquer que seja o zoom.
+    const box = $('#mapa').getBoundingClientRect();
+    const vb = mapaVB || [0, 0, window.MAPA.w, window.MAPA.h];
+    const pxPorUnid = box.width ? Math.min(box.width / vb[2], box.height / vb[3]) : 360 / vb[2];
+    const esc = 1 / pxPorUnid;
+    for (const p of mapaPontos) {
+      const r = esc * (6 + Math.sqrt(p.ps.length - 1) * 3.5);
+      const c = svgEl('circle', { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: r.toFixed(2), class: `pt${p.aprox ? ' aprox' : ''}${mapaSel === p.k ? ' sel' : ''}`, tabindex: '0', role: 'button',
+        'stroke-width': (esc * 1.5).toFixed(2), 'aria-label': `${p.ps.length} ${p.ps.length === 1 ? 'projeto' : 'projetos'} em ${p.rot}` });
+      const abrir = () => { mapaSel = p.k; desenharPontos(); renderMapaSel(); };
+      c.addEventListener('click', abrir);
+      c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
+      g.append(c);
+      if (p.ps.length > 1) { const t = svgEl('text', { x: p.x.toFixed(1), y: (p.y + r * 0.36).toFixed(1), 'font-size': (r * 1.05).toFixed(2), class: 'pt-n' }); t.textContent = p.ps.length; g.append(t); }
+    }
+  }
+  function renderMapaSel() {
+    const el = $('#mapa-sel'); el.replaceChildren();
+    const p = mapaPontos.find((x) => x.k === mapaSel);
+    if (!p) return;
+    el.append(mk('h2', 'mapa-sel-t', `${p.rot} · ${p.ps.length} ${p.ps.length === 1 ? 'projeto' : 'projetos'}${p.aprox ? ' (local aproximado)' : ''}`));
+    for (const r of p.ps) el.append(cartaoProjeto(r, contratosDe(r)));
+  }
+  function renderMapa(R, reenquadrar) {
+    const svg = $('#mapa'); const M = window.MAPA;
+    if (!M) { svg.replaceWith(mk('p', 'vazio', 'Mapa indisponível.')); return; }
+    if (!svg.querySelector('#paises')) {
+      const gp = svgEl('g', { id: 'paises' });
+      for (const p of M.paises) { const e = svgEl('path', { d: p.d, class: 'pais' }); const tt = svgEl('title', {}); tt.textContent = p.n; e.append(tt); gp.append(e); }
+      svg.append(gp, svgEl('g', { id: 'pontos' }));
+    }
+    const grupos = new Map();
+    for (const r of R.filtrados) {
+      const co = coordDe(r); if (!co) continue;
+      const k = `${co.c[0].toFixed(1)},${co.c[1].toFixed(1)}`;
+      if (!grupos.has(k)) { const [x, y] = projetar(co.c); grupos.set(k, { k, x, y, aprox: co.aprox, ps: [], rot: co.aprox ? r.pais_nome : String(r.local || r.pais_nome).split(/[,(–]/)[0].trim() }); }
+      const g = grupos.get(k); g.ps.push(r); if (!co.aprox) g.aprox = false;
+    }
+    mapaPontos = [...grupos.values()].sort((a, b) => b.ps.length - a.ps.length); // os maiores ficam por baixo
+    $('#mapa-n').textContent = `${R.filtrados.length} projetos em ${mapaPontos.length} locais`;
+    if (reenquadrar || !mapaVB) mapaVB = enquadrar(mapaPontos);
+    if (mapaSel && !grupos.has(mapaSel)) mapaSel = null;
+    aplicarVB(); renderMapaSel();
+  }
+  const zoom = (f) => { if (!mapaVB) return; const [x, y, w, h] = mapaVB; const nw = Math.min(Math.max(w * f, 25), window.MAPA.w * 1.5), nh = h * (nw / w); mapaVB = [x + (w - nw) / 2, y + (h - nh) / 2, nw, nh]; aplicarVB(); };
+  (() => { // arrastar o mapa com o dedo/mouse
+    const svg = $('#mapa'); let ini = null;
+    svg.addEventListener('pointerdown', (e) => { if (e.target.closest('.pt')) return; ini = { x: e.clientX, y: e.clientY, vb: mapaVB && mapaVB.slice() }; svg.setPointerCapture(e.pointerId); });
+    svg.addEventListener('pointermove', (e) => {
+      if (!ini || !ini.vb) return; const box = svg.getBoundingClientRect(); const s = Math.max(ini.vb[2] / box.width, ini.vb[3] / box.height);
+      mapaVB = [ini.vb[0] - (e.clientX - ini.x) * s, ini.vb[1] - (e.clientY - ini.y) * s, ini.vb[2], ini.vb[3]];
+      svg.setAttribute('viewBox', mapaVB.map((n) => n.toFixed(1)).join(' '));
+    });
+    const fim = () => { ini = null; };
+    svg.addEventListener('pointerup', fim); svg.addEventListener('pointercancel', fim);
+    svg.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.2 : 1 / 1.2); }, { passive: false });
+  })();
 
   function renderGrupos(R) {
     $('#contagem-forn').textContent = `${R.contratos.length}`;
@@ -420,11 +681,20 @@
   document.querySelectorAll('[data-fechar]').forEach((b) => b.addEventListener('click', () => { $('#folha').hidden = true; }));
   $('#btn-limpar').addEventListener('click', () => { F = { ...F0 }; $('#busca').value = ''; salvarFiltros(); renderFolha(); render(); });
   document.querySelectorAll('.abas button').forEach((b) => b.addEventListener('click', () => {
+    const antes = aba;
     aba = b.dataset.aba;
     document.querySelectorAll('.abas button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
-    $('#aba-projetos').hidden = aba !== 'projetos'; $('#aba-fornecedores').hidden = aba !== 'fornecedores';
+    for (const s of ['projetos', 'fornecedores', 'mapa', 'salvos']) $(`#aba-${s}`).hidden = aba !== s;
+    if (antes === 'salvos' && aba !== 'salvos' && alterados.size) { salvarSnap(); alterados = new Set(); if (dados) render(); } // mudanças já vistas
+    else if (aba === 'salvos' && dados) renderSalvos();
+    if (aba === 'mapa' && dados) aplicarVB(); // agora o mapa tem tamanho na tela: redesenha os pontos
     window.scrollTo({ top: 0 });
   }));
+  $('#btn-exportar').addEventListener('click', () => { if (ultimoR) exportar(ultimoR.filtrados, 'projetos'); });
+  $('#btn-exportar-salvos').addEventListener('click', () => { if (dados) exportar(dados.projetos.filter((p) => favs.has(p.id) && !reprovado(p)), 'projetos-salvos'); });
+  $('#zoom-mais').addEventListener('click', () => zoom(1 / 1.5));
+  $('#zoom-menos').addEventListener('click', () => zoom(1.5));
+  $('#zoom-ajustar').addEventListener('click', () => { mapaVB = enquadrar(mapaPontos); aplicarVB(); });
   document.querySelectorAll('.segmentado button').forEach((b) => b.addEventListener('click', () => {
     grp = b.dataset.grp;
     document.querySelectorAll('.segmentado button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));

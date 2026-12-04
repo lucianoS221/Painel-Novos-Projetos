@@ -36,6 +36,7 @@
 
   <main>
     <section id="aba-projetos" class="aba">
+      <div id="novidades" class="card novidades" hidden></div>
       <div class="kpis" id="kpis"></div>
       <p id="lede" class="lede"></p>
       <div class="card"><h2>Maiores projetos <small id="moeda-txt"></small></h2><div id="g-top-proj" class="barras"></div></div>
@@ -44,7 +45,10 @@
       <div class="card"><h2 id="t-local">Projetos por país</h2><div id="g-local" class="barras"></div></div>
       <div class="lista-topo">
         <h2>Projetos <small id="contagem"></small></h2>
-        <select id="ordem" aria-label="Ordenar"><option value="data">Mais recentes</option><option value="valor">Maior valor</option><option value="forn">Mais fornecedores</option></select>
+        <div class="lista-acoes">
+          <button id="btn-exportar" class="link" type="button">Exportar</button>
+          <select id="ordem" aria-label="Ordenar"><option value="data">Mais recentes</option><option value="valor">Maior valor</option><option value="forn">Mais fornecedores</option></select>
+        </div>
       </div>
       <div class="legenda"><span><i class="ponto conf"></i>Confirmado</span><span><i class="ponto nconf"></i>Não confirmado</span><span><i class="ponto lost"></i>Perdeu</span></div>
       <div id="lista"></div>
@@ -65,6 +69,32 @@
       </div>
       <div id="grupos"></div>
     </section>
+    <section id="aba-mapa" class="aba" hidden>
+      <div class="card mapa-card">
+        <h2>Mapa dos projetos <small id="mapa-n"></small></h2>
+        <p class="mudo">Segue os filtros. Toque num ponto para ver os projetos. Funciona sem internet.</p>
+        <div class="mapa-caixa">
+          <svg id="mapa" role="img" aria-label="Mapa da América Latina com os projetos"></svg>
+          <div class="mapa-zoom">
+            <button type="button" id="zoom-mais" aria-label="Aproximar">+</button>
+            <button type="button" id="zoom-menos" aria-label="Afastar">−</button>
+            <button type="button" id="zoom-ajustar" aria-label="Enquadrar todos">⤢</button>
+          </div>
+        </div>
+        <div class="legenda"><span><i class="ponto mapa-p"></i>Projetos (maior = mais projetos)</span><span><i class="ponto mapa-a"></i>Local aproximado</span></div>
+      </div>
+      <div id="mapa-sel"></div>
+    </section>
+
+    <section id="aba-salvos" class="aba" hidden>
+      <div class="lista-topo"><h2>Projetos salvos <small id="contagem-salvos"></small></h2><button id="btn-exportar-salvos" class="link" type="button">Exportar</button></div>
+      <div id="salvos"></div>
+      <div class="card">
+        <h2>Setores de interesse <small>destacados nas novidades</small></h2>
+        <div id="interesses" class="opcoes"></div>
+      </div>
+      <p class="mudo">Salvos, notas e setores ficam guardados só neste aparelho.</p>
+    </section>
   </main>
 
   <nav class="abas" aria-label="Seções">
@@ -75,6 +105,14 @@
     <button data-aba="fornecedores" aria-selected="false">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M7 4h10v3h4v6h-2v7H5v-7H3V7h4V4Zm2 3h6V6H9v1ZM5 9v2h14V9H5Zm2 4v5h10v-5h-4v2h-2v-2H7Z"/></svg>
       Fornecedores
+    </button>
+    <button data-aba="mapa" aria-selected="false">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 1 7 7c0 5.2-7 13-7 13S5 14.2 5 9a7 7 0 0 1 7-7Zm0 2a5 5 0 0 0-5 5c0 3.3 3.4 8.2 5 10.2 1.6-2 5-6.9 5-10.2a5 5 0 0 0-5-5Zm0 2.5A2.5 2.5 0 1 1 12 11.5 2.5 2.5 0 0 1 12 6.5Z"/></svg>
+      Mapa
+    </button>
+    <button data-aba="salvos" aria-selected="false">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Zm0 4.5-1.4 2.9-3.2.5 2.3 2.2-.5 3.2 2.8-1.5 2.8 1.5-.5-3.2 2.3-2.2-3.2-.5L12 7.5Z"/></svg>
+      Salvos <span id="n-salvos" class="contador-aba" hidden></span>
     </button>
   </nav>
 
@@ -87,6 +125,7 @@
   </div>
 
   <div id="aviso" class="aviso" hidden></div>
+  <script src="mapa-dados.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
