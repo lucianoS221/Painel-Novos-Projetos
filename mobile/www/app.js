@@ -38,16 +38,20 @@
   const conf = (s) => (s === 'Contratado' ? 'Confirmado' : s === 'Perdeu' ? 'Perdeu' : 'Não confirmado');
   const classe = (c) => (c === 'Confirmado' ? 'conf' : c === 'Perdeu' ? 'lost' : 'nconf');
   const ORDEM_CONF = ['Confirmado', 'Não confirmado', 'Perdeu'];
+  // Checagem: cada projeto novo só entra depois de confirmado em fontes independentes; os antigos são checados aos poucos.
+  const statusVerif = (r) => { let v = r && r.verificacao; if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = null; } } return v && typeof v === 'object' ? String(v.status || '') : ''; };
+  const rotVerif = (r) => (statusVerif(r) === 'verificado' ? 'Verificado' : 'Em verificação');
+  const reprovado = (r) => statusVerif(r) === 'reprovado';
 
   // ---------- estado ----------
   let dados = null;
   let novos = new Set();
-  const F0 = { pais: [], estado: [], setor: [], tipo: [], status: [], uf_forn: [], periodo: '', busca: '' };
+  const F0 = { pais: [], estado: [], setor: [], tipo: [], status: [], uf_forn: [], verif: [], periodo: '', busca: '' };
   const PERIODOS = ['', '30', '90', '180', '365'];
   const limparFiltros = (x) => {
     const o = x && typeof x === 'object' ? x : {};
     const f = { ...F0 };
-    for (const k of ['pais', 'estado', 'setor', 'tipo', 'status', 'uf_forn']) f[k] = Array.isArray(o[k]) ? o[k].filter((v) => typeof v === 'string') : [];
+    for (const k of ['pais', 'estado', 'setor', 'tipo', 'status', 'uf_forn', 'verif']) f[k] = Array.isArray(o[k]) ? o[k].filter((v) => typeof v === 'string') : [];
     f.periodo = PERIODOS.includes(String(o.periodo ?? '')) ? String(o.periodo ?? '') : '';
     f.busca = typeof o.busca === 'string' ? o.busca : '';
     return f;
@@ -121,7 +125,7 @@
   let MOEDA = ls.get(K.moeda, 'USD') === 'BRL' ? 'BRL' : 'USD';
   const valorDe = (o) => (MOEDA === 'BRL' ? reaisDe(o) : num(o.valor_usd_mi));
   function calcular() {
-    const projetos = dados.projetos.map((p) => ({ ...p, estados: lista(p.estados), fontes_extra: lista(p.fontes_extra) }));
+    const projetos = dados.projetos.filter((p) => !reprovado(p)).map((p) => ({ ...p, estados: lista(p.estados), fontes_extra: lista(p.fontes_extra) }));
     const porProjeto = Object.create(null);
     for (const f of dados.fornecedores) (porProjeto[f.projeto_id] = porProjeto[f.projeto_id] || []).push(f);
     const termos = sem(F.busca).split(/\s+/).filter(Boolean);
@@ -135,6 +139,7 @@
       if (F.tipo.length && !F.tipo.includes(r.tipo)) return false;
       if (F.status.length && !F.status.includes(r.status)) return false;
       if (F.uf_forn.length && !fs.some((f) => F.uf_forn.includes(f.unidade_estado))) return false;
+      if (F.verif.length && !F.verif.includes(rotVerif(r))) return false;
       if (limite && (r.data || F.periodo) && String(r.data || '') < limite) return false;
       if (termos.length) {
         const alvo = sem([r.titulo, r.nome_planta, r.empresa, r.local, r.pais_nome, r.estados.join(' '), r.setor, r.resumo,
@@ -273,7 +278,7 @@
   }
 
   function renderLista(R) {
-    $('#contagem').textContent = `${R.filtrados.length} de ${dados.projetos.length}`;
+    $('#contagem').textContent = `${R.filtrados.length} de ${dados.projetos.filter((p) => !reprovado(p)).length}`;
     const el = $('#lista'); el.replaceChildren();
     if (!R.filtrados.length) { el.append(mk('p', 'vazio', 'Nenhum projeto com esses filtros.')); return; }
     const porProj = Object.create(null); for (const c of R.contratos) (porProj[c.projeto_id] = porProj[c.projeto_id] || []).push(c);
@@ -287,6 +292,7 @@
       const c = mk('article', 'proj');
       const meta = mk('div', 'proj-meta');
       if (novos.has(r.id)) meta.append(mk('span', 'tag novo', 'Novo'));
+      meta.append(statusVerif(r) === 'verificado' ? mk('span', 'tag verif', 'Verificado ✓') : mk('span', 'tag pend', 'Em verificação'));
       meta.append(mk('span', null, dataBR(r.data)), mk('span', 'tag', r.tipo), mk('span', 'tag', r.status), mk('span', null, r.setor));
       c.append(meta, mk('h3', null, r.nome_planta || r.titulo));
       const onde = [...new Set([r.local, r.estados.length ? r.estados.map((e) => UF[e] || e).join('/') : null, r.pais_nome].filter(Boolean))].join(', ');
@@ -343,14 +349,16 @@
   }
 
   // ---------- folha de filtros ----------
-  const ROT = { pais: 'País', estado: 'Estado do projeto', setor: 'Segmento', tipo: 'Tipo', status: 'Status', uf_forn: 'Estado do fornecedor' };
+  const ROT = { pais: 'País', estado: 'Estado do projeto', setor: 'Segmento', tipo: 'Tipo', status: 'Status', uf_forn: 'Estado do fornecedor', verif: 'Checagem' };
   const nFiltros = () => Object.keys(ROT).reduce((s, k) => s + F[k].length, 0) + (F.periodo ? 1 : 0);
   function opcoes(k) {
     const cont = Object.create(null), grupo = Object.create(null);
     const add = (v, gr) => { if (!v) return; cont[v] = (cont[v] || 0) + 1; if (gr) grupo[v] = gr; };
-    if (k === 'uf_forn') for (const f of dados.fornecedores) add(f.unidade_estado, f.unidade_pais);
-    else if (k === 'estado') { for (const p of dados.projetos) if (!F.pais.length || F.pais.includes(p.pais_nome)) for (const e of lista(p.estados)) add(e, p.pais_nome); }
-    else { const c = { pais: 'pais_nome', setor: 'setor', tipo: 'tipo', status: 'status' }[k]; for (const p of dados.projetos) add(p[c]); }
+    const ativos = dados.projetos.filter((p) => !reprovado(p));
+    if (k === 'verif') for (const p of ativos) add(rotVerif(p));
+    else if (k === 'uf_forn') for (const f of dados.fornecedores) add(f.unidade_estado, f.unidade_pais);
+    else if (k === 'estado') { for (const p of ativos) if (!F.pais.length || F.pais.includes(p.pais_nome)) for (const e of lista(p.estados)) add(e, p.pais_nome); }
+    else { const c = { pais: 'pais_nome', setor: 'setor', tipo: 'tipo', status: 'status' }[k]; for (const p of ativos) add(p[c]); }
     const vals = Object.keys(cont).sort((a, b) => (grupo[a] || '').localeCompare(grupo[b] || '', 'pt-BR') || a.localeCompare(b, 'pt-BR'));
     return { vals, cont, grupo };
   }

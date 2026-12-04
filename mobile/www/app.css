@@ -120,3 +120,5 @@ details.grp>summary::-webkit-details-marker{display:none}
 .moeda button{min-height:40px}
 details.sups>summary{padding:8px 0}
 .proj,.forn{overflow-wrap:anywhere}
+.tag.verif{color:var(--conf);border-color:var(--conf)}
+.tag.pend{color:var(--mudo);font-weight:500}
