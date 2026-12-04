@@ -103,7 +103,8 @@
   }
 
   // ---------- filtros e cálculos ----------
-  const brl = (p) => p.pais === 'BR';
+  // Todos os valores em reais; o valor original (na moeda do projeto) fica como referência.
+  const reaisDe = (o) => { const b = num(o.valor_brl_mi); if (b !== null) return b; const u = num(o.valor_usd_mi); return u === null ? null : Math.round(u * 54) / 10; };
   function calcular() {
     const projetos = dados.projetos.map((p) => ({ ...p, estados: lista(p.estados), fontes_extra: lista(p.fontes_extra) }));
     const porProjeto = {};
@@ -126,15 +127,15 @@
         if (!termos.every((t) => alvo.includes(t))) return false;
       }
       return true;
-    }).map((r) => ({ ...r, valor: brl(r) ? num(r.valor_brl_mi) : num(r.valor_usd_mi), moeda: brl(r) ? 'BRL' : 'USD', n_forn: (porProjeto[r.id] || []).length }));
-    const reais = filtrados.length > 0 && filtrados.every(brl);
-    const vt = (r) => (reais ? num(r.valor_brl_mi) : num(r.valor_usd_mi));
+    }).map((r) => ({ ...r, valor: reaisDe(r), n_forn: (porProjeto[r.id] || []).length }));
+    const reais = true;
+    const vt = (r) => reaisDe(r);
     const proj = {}; for (const r of filtrados) proj[r.id] = r;
     const contratos = dados.fornecedores.filter((f) => proj[f.projeto_id] && (!F.uf_forn.length || F.uf_forn.includes(f.unidade_estado))).map((f) => {
-      const p = proj[f.projeto_id]; const v = brl(p) ? num(f.valor_brl_mi) : num(f.valor_usd_mi);
+      const p = proj[f.projeto_id]; const v = reaisDe(f);
       const loc = [f.unidade_cidade, f.unidade_estado ? (UF[f.unidade_estado] || f.unidade_estado) : null, f.unidade_pais !== p.pais_nome ? f.unidade_pais : null].filter(Boolean).join(', ');
       return { ...f, confirmacao: conf(f.status), projeto: p.nome_planta || p.titulo, setor: p.setor, pais_nome: p.pais_nome, local: p.local,
-        unidade_txt: [f.unidade, loc].filter(Boolean).join(' · '), valor_txt: v === null ? (f.valor_texto || '') : dinheiro(v, brl(p) ? 'BRL' : 'USD') };
+        unidade_txt: [f.unidade, loc].filter(Boolean).join(' · '), valor_txt: v === null ? (f.valor_texto || '') : dinheiro(v, 'BRL') };
     });
     const somaPor = (chaveFn) => {
       const m = {};
@@ -225,13 +226,13 @@
     const kp = $('#kpis'); kp.replaceChildren();
     const kpi = (l, v, n) => { const d = mk('div', 'kpi'); d.append(mk('p', 'l', l), mk('p', 'v', v), mk('p', 'n', n)); kp.append(d); };
     kpi('Projetos', fmt.format(R.filtrados.length), ((n) => `${n} ${n === 1 ? 'país' : 'países'}`)(new Set(R.filtrados.map((r) => r.pais_nome)).size));
-    kpi('Valor anunciado', R.comValor ? dinheiro(R.total, R.moeda) : '—', R.reais ? 'em reais' : 'em dólares');
+    kpi('Valor anunciado', R.comValor ? dinheiro(R.total, R.moeda) : '—', 'em reais');
     kpi('Fornecimentos', fmt.format(R.contratos.length), `${conf_} confirmados · ${nconf_} não`);
     kpi('Empregos', R.empregos ? fmt.format(R.empregos) : '—', 'quando informados');
     $('#lede').textContent = R.filtrados.length
       ? `${R.porSetor[0] && R.porSetor[0].valor ? `${R.porSetor[0].k} lidera em valor` : ''}${R.topProj[0] ? `; o maior projeto é ${R.topProj[0].rot}` : ''}.`
       : 'Nenhum projeto com esses filtros.';
-    $('#moeda-txt').textContent = R.reais ? 'em reais' : 'em dólares';
+    $('#moeda-txt').textContent = 'em reais';
 
     barras($('#g-top-proj'), R.topProj, { segs: [{ c: 'valor', cor: 'var(--barra)' }], rot: (r) => r.rot, val: (r) => dinheiro(r.valor, R.moeda), clique: (r) => buscar(String(r.r.empresa).replace(/\s*\(.*\)\s*$/, '')) });
     barras($('#g-top-emp'), R.topEmp, { segs: [{ c: 'valor', cor: 'var(--barra)' }], sub: (r) => `${r.n}`, val: (r) => dinheiro(r.valor, R.moeda), clique: (r) => buscar(r.k) });
@@ -265,8 +266,8 @@
       c.append(meta, mk('h3', null, r.nome_planta || r.titulo));
       const onde = [...new Set([r.local, r.estados.length ? r.estados.map((e) => UF[e] || e).join('/') : null, r.pais_nome].filter(Boolean))].join(', ');
       c.append(mk('p', 'sub', `${r.empresa} · ${onde}`));
-      const v = mk('p', 'val', dinheiro(r.valor, r.moeda));
-      if (r.moeda === 'BRL' && num(r.valor_usd_mi) !== null) v.append(mk('small', null, `≈ ${dinheiro(num(r.valor_usd_mi), 'USD')}`));
+      const v = mk('p', 'val', dinheiro(r.valor, 'BRL'));
+      if (r.moeda && r.moeda !== 'BRL' && (r.valor_texto || num(r.valor_usd_mi) !== null)) v.append(mk('small', null, `original: ${r.valor_texto || dinheiro(num(r.valor_usd_mi), 'USD')}`));
       if (num(r.empregos)) v.append(mk('small', null, `${fmt.format(r.empregos)} empregos`));
       c.append(v);
       if (r.nome_planta && r.titulo) c.append(mk('p', 'res', r.titulo));

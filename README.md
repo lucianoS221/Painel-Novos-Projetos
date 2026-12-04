@@ -26,7 +26,7 @@ O app tem as mesmas funções do painel:
 
 - Filtros de **várias opções ao mesmo tempo**: país, **estado do projeto**, segmento, tipo, status e
   **estado da unidade do fornecedor** (ex.: Andritz — Curitiba/PR nos projetos de celulose, Pomerode/SC no de ração).
-- Projetos no Brasil em **R$**; os totais ficam em R$ quando só há projetos brasileiros no filtro.
+- Todos os valores em **R$** (convertidos por câmbio aproximado), com o valor original na moeda do projeto logo abaixo.
 - Aba **Projetos e plantas**: maiores projetos, maiores indústrias, valor por segmento e por país/estado.
 - Aba **Fornecedores e vencedores**: maiores vencedores em **azul (confirmado)** e **amarelo (não confirmado)**,
   agrupados por segmento, por fornecedor ou por estado da unidade.
