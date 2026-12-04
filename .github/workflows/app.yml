@@ -1,0 +1,93 @@
+name: App de celular (Android + web app)
+
+on:
+  push:
+    paths: ["mobile/**", "data/app.json", ".github/workflows/app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: app
+  cancel-in-progress: false
+
+jobs:
+  android:
+    # O APK só precisa ser refeito quando o código do app muda; os dados o app baixa sozinho.
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[dados]')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Instalar dependências
+        run: npm ci
+      - name: Gerar projeto Android (ícones, dados embutidos)
+        run: npm run android
+      - name: Compilar APK
+        working-directory: mobile/android
+        run: |
+          VERSAO=$(( ${{ github.run_number }} + 0 ))
+          sed -i "s/versionCode 1$/versionCode ${VERSAO}/; s/versionName \"1.0\"/versionName \"1.${VERSAO}\"/" app/build.gradle
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+      - name: Assinar APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          UNSIGNED=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$BT/zipalign" -f -p 4 "$UNSIGNED" alinhado.apk
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > chave.jks
+            "$BT/apksigner" sign --ks chave.jks --ks-pass env:KEYSTORE_PASS --ks-key-alias projetos --out ProjetosLatAm.apk alinhado.apk
+          else
+            echo "::warning::Sem chave de assinatura nos secrets; usando chave temporária (atualizações exigirão reinstalar)."
+            keytool -genkeypair -keystore temp.jks -storepass temporaria -keypass temporaria -alias projetos -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Projetos LatAm"
+            "$BT/apksigner" sign --ks temp.jks --ks-pass pass:temporaria --ks-key-alias projetos --out ProjetosLatAm.apk alinhado.apk
+          fi
+          "$BT/apksigner" verify ProjetosLatAm.apk
+      - name: Publicar na página de download (release "app")
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view app >/dev/null 2>&1 || gh release create app --title "App Projetos LatAm (Android)" --notes "Baixe o arquivo ProjetosLatAm.apk no celular Android e abra para instalar."
+          gh release upload app ProjetosLatAm.apk --clobber
+          gh release edit app --notes "Versão 1.${{ github.run_number }} — gerada em $(date -u +%d/%m/%Y). Baixe ProjetosLatAm.apk no celular Android e abra para instalar. O app baixa os projetos novos sozinho todo dia."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ProjetosLatAm-apk
+          path: mobile/ProjetosLatAm.apk
+
+  webapp:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Montar web app (iPhone e navegador)
+        run: |
+          cp data/app.json mobile/www/dados.json
+          mkdir -p site && cp -r mobile/www/. site/
+          mkdir -p site/data && cp data/app.json site/data/app.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

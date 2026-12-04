@@ -1,0 +1,9 @@
+{
+  "appId": "br.projetosindustriais.latam",
+  "appName": "Projetos LatAm",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 800, "backgroundColor": "#f6f7f9" }
+  }
+}

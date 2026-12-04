@@ -1,0 +1,20 @@
+{
+  "name": "projetos-industriais-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App de celular do painel de projetos industriais na América Latina",
+  "scripts": {
+    "dados": "node scripts/copiar-dados.js",
+    "icones": "capacitor-assets generate --android --assetPath resources",
+    "android": "npm run dados && cap add android && npm run icones && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.3.6",
+    "@capacitor/core": "8.3.6",
+    "@capacitor/ios": "8.3.6"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "3.0.5",
+    "@capacitor/cli": "8.3.6"
+  }
+}

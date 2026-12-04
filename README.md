@@ -5,20 +5,49 @@ na América Latina, sempre vinculados a um **setor industrial**.
 
 ![Prévia](docs/previa.png)
 
-## Aplicativo (versão principal)
+## Aplicativo de celular
 
-O painel em uso fica num aplicativo Claude: **https://claude.ai/artifact/Wwnbpg674qd6WSvu2ZWmUh**
+| Celular | Como instalar |
+|---|---|
+| **Android** | No celular, abra **https://github.com/lucianos221/painel-novos-projetos/releases/download/app/ProjetosLatAm.apk**, baixe e toque no arquivo. Na primeira vez o Android pede para permitir "instalar apps desta fonte" — permita. |
+| **iPhone** | No Safari, abra **https://lucianos221.github.io/painel-novos-projetos/**, toque em **Compartilhar → Adicionar à Tela de Início**. O ícone abre como app, em tela cheia. |
 
-- Filtros por país, segmento industrial, tipo, status, período e busca livre.
-- Cada projeto mostra a planta, o local, o valor, o início de operação e **quem fornece o quê**
-  (vários fornecedores por projeto, incluindo concorrentes que perderam).
-- Aba **Fornecedores e vencedores**: ranking de empresas e lista de todos os contratos.
-- Uma tarefa agendada pesquisa novos projetos **todo dia às 05:47 (Brasília)** e grava no app.
+**Como o app se atualiza sozinho**
 
-O app é privado até ser compartilhado pelo menu **Share**. O site estático abaixo (GitHub Pages)
-continua disponível como alternativa.
+```
+05:47 (Brasília)  tarefa agendada na nuvem pesquisa projetos novos
+        │         grava no painel Claude e em data/app.json (commit "[dados]")
+        ▼
+app no celular  ─ ao abrir (no máximo a cada 6 h) ou no botão ⟳ baixa data/app.json
+                  guarda no aparelho (funciona sem internet) e marca os projetos "Novo"
+```
 
-## Como funciona
+O app tem as mesmas funções do painel:
+
+- Filtros de **várias opções ao mesmo tempo**: país, **estado do projeto**, segmento, tipo, status e
+  **estado da unidade do fornecedor** (ex.: Andritz — Curitiba/PR nos projetos de celulose, Pomerode/SC no de ração).
+- Projetos no Brasil em **R$**; os totais ficam em R$ quando só há projetos brasileiros no filtro.
+- Aba **Projetos e plantas**: maiores projetos, maiores indústrias, valor por segmento e por país/estado.
+- Aba **Fornecedores e vencedores**: maiores vencedores em **azul (confirmado)** e **amarelo (não confirmado)**,
+  agrupados por segmento, por fornecedor ou por estado da unidade.
+
+O código fica em `mobile/` (Capacitor). O workflow `.github/workflows/app.yml` gera o APK e publica o web app
+a cada mudança no código; commits só de dados (`[dados]`) apenas republicam o web app.
+
+### Painel no Claude
+
+A mesma base também está no painel **https://claude.ai/artifact/Wwnbpg674qd6WSvu2ZWmUh** (privado até
+ser compartilhado pelo menu **Share**).
+
+### Segmentos
+
+Mineração · Siderurgia e metalurgia · Portos e logística · Automotivo e autopeças · Ferroviário e mobilidade ·
+Papel e celulose · Energia e equipamentos elétricos · Petróleo, gás e petroquímica · Química e fertilizantes ·
+Alimentos e bebidas · Farmacêutico e saúde · Eletroeletrônicos e tecnologia · Aeroespacial e defesa ·
+Materiais de construção · Máquinas e bens de capital · Naval e offshore · Têxtil e bens de consumo.
+
+## Coletor antigo (Google News)
+
 
 ```
 Google News (RSS, PT/ES, 14 países)
@@ -64,13 +93,10 @@ python -m http.server 8000             # depois abra http://localhost:8000
 
 Só usa a biblioteca padrão do Python (3.9+); não há dependências para instalar.
 
-## Publicar e atualizar automaticamente
+## Rodar o coletor antigo no GitHub
 
-1. No GitHub, vá em **Settings → Pages** e escolha **Source: GitHub Actions**.
-2. Faça merge na branch `main`.
-3. O workflow `.github/workflows/atualizar-painel.yml` roda todo dia às 06:17 (Brasília), grava os
-   novos projetos em `data/projetos.json` e publica o painel no GitHub Pages.
-   Também dá para rodar na hora pela aba **Actions → Atualizar painel de projetos → Run workflow**.
+O workflow `.github/workflows/coletor-antigo.yml` (só manual) roda o coletor por palavras‑chave e grava
+`data/projetos.json`. Rode pela aba **Actions → Run workflow**.
 
 ## Personalizar
 
