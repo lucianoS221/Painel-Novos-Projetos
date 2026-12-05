@@ -5,6 +5,7 @@
   'use strict';
   const REMOTO = 'https://raw.githubusercontent.com/lucianos221/painel-novos-projetos/HEAD/data/app.json';
   const EMBUTIDO = 'dados.json';
+  const MESMO_SITE = 'data/app.json';
   const INTERVALO_MS = 6 * 60 * 60 * 1000;
   const K = { dados: 'pp-dados', verif: 'pp-verificado-em', vistos: 'pp-vistos', filtros: 'pp-filtros', moeda: 'pp-moeda',
     favs: 'pp-salvos', notas: 'pp-notas', interesses: 'pp-interesses', snap: 'pp-salvos-snap', contatos: 'pp-contatos' };
@@ -142,9 +143,18 @@
     if (!forcar && Date.now() - ultimo < INTERVALO_MS) return;
     const b = $('#btn-atualizar'); b.classList.add('girando');
     try {
-      const r = await fetch(`${REMOTO}?t=${Date.now()}`, { cache: 'no-store' });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const d = await r.json();
+      // 1º os dados publicados junto com o app (funciona com o repositório privado, ex.: Cloudflare);
+      // 2º o arquivo direto do GitHub (só funciona com o repositório público).
+      let d = null;
+      for (const url of [MESMO_SITE, REMOTO]) {
+        try {
+          const r = await fetch(`${url}?t=${Date.now()}`, { cache: 'no-store' });
+          if (!r.ok) continue;
+          const x = await r.json();
+          if (valido(x) && (!d || String(x.gerado_em || '') > String(d.gerado_em || ''))) d = x;
+        } catch { /* tenta a próxima fonte */ }
+      }
+      if (!d) throw new Error('sem dados');
       if (!valido(d)) throw new Error('dados inválidos');
       ls.set(K.verif, Date.now());
       const mudou = !dados || JSON.stringify(d) !== JSON.stringify(dados);

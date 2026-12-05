@@ -3,7 +3,7 @@ name: App de celular (web app para iPhone)
 on:
   push:
     branches: ["claude/jolly-bardeen-ulgg0g"]
-    paths: ["mobile/**", "data/app.json", ".github/workflows/app.yml"]
+    paths: ["mobile/**", "data/app.json", "scripts/montar-site.sh", ".github/workflows/app.yml"]
   workflow_dispatch:
 
 permissions: {}
@@ -14,7 +14,9 @@ concurrency:
 
 jobs:
   webapp:
-    if: github.ref == 'refs/heads/claude/jolly-bardeen-ulgg0g'
+    # Só publica no GitHub Pages enquanto o repositório for público (no plano gratuito, repositório
+    # privado não tem Pages). Com o repositório privado, quem publica é o Cloudflare Pages.
+    if: github.ref == 'refs/heads/claude/jolly-bardeen-ulgg0g' && github.event.repository.private == false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -28,10 +30,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Montar web app (iPhone e navegador)
-        run: |
-          cp data/app.json mobile/www/dados.json
-          mkdir -p site && cp -r mobile/www/. site/
-          mkdir -p site/data && cp data/app.json site/data/app.json
+        run: bash scripts/montar-site.sh
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
