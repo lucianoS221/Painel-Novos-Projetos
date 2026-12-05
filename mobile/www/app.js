@@ -265,7 +265,7 @@
       for (const g of cfg.segs) { const v = Number(r[g.c]) || 0; if (!v) continue; const i = mk('i'); i.style.width = `${(v / max) * 100}%`; i.style.background = g.cor; t.append(i); }
       b.append(l, t, mk('span', 'bv', cfg.val(r)));
       b.setAttribute('aria-label', `${cfg.rot ? cfg.rot(r) : r.k}: ${cfg.val(r)}`);
-      if (cfg.clique) b.addEventListener('click', () => cfg.clique(r));
+      if (cfg.clique) b.addEventListener('click', () => { guardarEstado(cfg.rot ? cfg.rot(r) : r.k); cfg.clique(r); });
       el.append(b);
     }
   }
@@ -274,6 +274,14 @@
     const ok = new Set(); for (const p of dados.projetos) if (F.pais.includes(p.pais_nome)) for (const e of lista(p.estados)) ok.add(e);
     F.estado = F.estado.filter((e) => ok.has(e));
   };
+  // Clique num gráfico filtra tudo; o botão "Voltar" desfaz o clique e devolve o painel ao estado anterior.
+  const pilhaVoltar = [];
+  const guardarEstado = (rotulo) => { pilhaVoltar.push({ F: JSON.parse(JSON.stringify(F)), rotulo: String(rotulo || '') }); if (pilhaVoltar.length > 20) pilhaVoltar.shift(); };
+  const marcarVoltar = () => {
+    const b = $('#btn-voltar'); const ult = pilhaVoltar[pilhaVoltar.length - 1];
+    b.hidden = !ult; if (ult) $('#voltar-txt').textContent = ult.rotulo ? `Voltar (sair de “${ult.rotulo.length > 26 ? `${ult.rotulo.slice(0, 25)}…` : ult.rotulo}”)` : 'Voltar';
+  };
+  const voltar = () => { const ult = pilhaVoltar.pop(); if (!ult) return; F = limparFiltros(ult.F); $('#busca').value = F.busca; salvarFiltros(); render(); };
   const alterna = (chave, v) => { F[chave] = F[chave].includes(v) ? F[chave].filter((x) => x !== v) : [...F[chave], v]; if (chave === 'pais') ajustarEstados(); salvarFiltros(); render(); };
   const buscar = (txt) => { F.busca = txt; $('#busca').value = txt; salvarFiltros(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
@@ -334,6 +342,8 @@
     barras($('#g-venc'), R.venc, { segs: [{ c: 'conf', cor: 'var(--conf)' }, { c: 'nconf', cor: 'var(--nconf)' }], val: (r) => `${r.t}`, clique: (r) => buscar(r.k) });
     barras($('#g-forn-setor'), R.fset, { segs: [{ c: 'conf', cor: 'var(--conf)' }, { c: 'nconf', cor: 'var(--nconf)' }, { c: 'lost', cor: 'var(--lost)' }], val: (r) => `${r.t}`, ativo: (r) => F.setor.includes(r.k), clique: (r) => alterna('setor', r.k) });
     renderGrupos(R);
+    renderContatos(R);
+    marcarVoltar();
     const av = $('#aviso-filtro-forn'); const nf = nFiltros() + (F.busca ? 1 : 0);
     av.hidden = !nf;
     if (nf) {
@@ -433,6 +443,29 @@
     dn.append(ta); c.append(dn);
     return c;
   }
+
+  // ---------- aba Contatos: todas as plantas filtradas, com os contatos de cada uma ----------
+  let ctSo = 'com';
+  function renderContatos(R) {
+    const el = $('#lista-contatos'); el.replaceChildren();
+    const nDe = (r) => { const c = contatosDe(r); return { canais: c.canais.length, pessoas: c.pessoas.length, meus: (meusContatos[r.id] || []).length }; };
+    const todos = R.filtrados.map((r) => ({ r, n: nDe(r) }));
+    const com = todos.filter((x) => x.n.canais + x.n.pessoas + x.n.meus);
+    const lista = (ctSo === 'com' ? com : todos).sort((a, b) => String(b.r.data || '').localeCompare(String(a.r.data || '')));
+    $('#contagem-contatos').textContent = `${com.length} de ${todos.length} com contatos`;
+    document.querySelectorAll('#ct-mostrar button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ct === ctSo)));
+    if (!lista.length) { el.append(mk('p', 'vazio', 'Nenhuma planta com contatos para esses filtros.')); return; }
+    for (const { r, n } of lista) {
+      const c = mk('article', 'card ct-planta');
+      c.append(mk('h3', null, r.nome_planta || r.titulo));
+      c.append(mk('p', 'sub', [r.empresa, r.local, r.pais_nome, r.setor].filter(Boolean).join(' · ')));
+      const partes = [n.canais ? `${n.canais} ${n.canais === 1 ? 'canal oficial' : 'canais oficiais'}` : '', n.pessoas ? `${n.pessoas} ${n.pessoas === 1 ? 'pessoa' : 'pessoas'}` : '', n.meus ? `${n.meus} ${n.meus === 1 ? 'meu' : 'meus'}` : ''].filter(Boolean);
+      const sec = secaoContatos(r);
+      sec.querySelector('summary').textContent = partes.length ? `Ver contatos · ${partes.join(' · ')}` : 'Sem contatos ainda — adicionar o meu';
+      c.append(sec); el.append(c);
+    }
+  }
+  document.querySelectorAll('#ct-mostrar button').forEach((b) => b.addEventListener('click', () => { ctSo = b.dataset.ct; if (ultimoR) renderContatos(ultimoR); }));
 
   // ---------- contatos ----------
   const ES = new Set(['México', 'Argentina', 'Chile', 'Colômbia', 'Peru', 'Uruguai', 'Paraguai', 'Equador', 'Bolívia', 'Costa Rica', 'Panamá', 'Rep. Dominicana', 'Guatemala', 'El Salvador', 'Honduras']);
@@ -829,17 +862,18 @@
   $('#btn-atualizar').addEventListener('click', () => baixar(true));
   $('#btn-filtros').addEventListener('click', () => { if (!dados) return; renderFolha(); $('#folha').hidden = false; });
   document.querySelectorAll('[data-fechar]').forEach((b) => b.addEventListener('click', () => { $('#folha').hidden = true; }));
-  $('#btn-limpar').addEventListener('click', () => { F = { ...F0 }; $('#busca').value = ''; salvarFiltros(); renderFolha(); render(); });
+  $('#btn-limpar').addEventListener('click', () => { pilhaVoltar.length = 0; F = { ...F0 }; $('#busca').value = ''; salvarFiltros(); renderFolha(); render(); });
   document.querySelectorAll('.abas button').forEach((b) => b.addEventListener('click', () => {
     const antes = aba;
     aba = b.dataset.aba;
     document.querySelectorAll('.abas button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
-    for (const s of ['projetos', 'fornecedores', 'mapa', 'salvos']) $(`#aba-${s}`).hidden = aba !== s;
+    for (const s of ['projetos', 'fornecedores', 'contatos', 'mapa', 'salvos']) $(`#aba-${s}`).hidden = aba !== s;
     if (antes === 'salvos' && aba !== 'salvos' && alterados.size) { salvarSnap(); alterados = new Set(); if (dados) render(); } // mudanças já vistas
     else if (aba === 'salvos' && dados) renderSalvos();
     if (aba === 'mapa' && dados) aplicarVB(); // agora o mapa tem tamanho na tela: redesenha os pontos
     window.scrollTo({ top: 0 });
   }));
+  $('#btn-voltar').addEventListener('click', voltar);
   $('#btn-exportar').addEventListener('click', () => { if (ultimoR) exportar(ultimoR.filtrados, 'projetos'); });
   $('#btn-exportar-salvos').addEventListener('click', () => { if (dados) exportar(dados.projetos.filter((p) => favs.has(p.id) && !reprovado(p)), 'projetos-salvos'); });
   $('#zoom-mais').addEventListener('click', () => zoom(1 / 1.5));

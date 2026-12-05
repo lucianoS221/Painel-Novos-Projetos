@@ -271,3 +271,14 @@ details.grp{border-radius:18px}
 .folha-corpo{border-radius:22px 22px 0 0}
 .aviso-filtro{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;padding:10px 14px;border-radius:14px;background:var(--acento-claro,#DDF1EF);color:var(--acento-escuro,#0A4441);font-size:14px}
 .aviso-filtro .link{font-weight:600;color:inherit;text-decoration:underline}
+/* botão Voltar (desfaz o clique num gráfico) */
+.voltar-flut{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + var(--seg-bot));z-index:21;display:flex;align-items:center;gap:6px;max-width:calc(100% - 32px);padding:10px 16px 10px 12px;border:0;border-radius:999px;background:var(--fg);color:var(--bg);font:600 14px/1.2 inherit;font-family:inherit;box-shadow:0 8px 24px rgba(22,24,26,.25);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.voltar-flut[hidden]{display:none}
+.voltar-flut span{overflow:hidden;text-overflow:ellipsis}
+/* aba Contatos */
+.ct-planta h3{margin:0 0 2px;font-family:var(--titulo);font-size:17px}
+.ct-planta .sub{margin:0 0 6px}
+.ct-planta>details.contatos{margin-top:4px}
+.abas button{font-size:11px;min-width:0}
+.ct-planta{margin-bottom:12px}
+.contatos a,.fontes a{color:var(--acento);font-weight:500}

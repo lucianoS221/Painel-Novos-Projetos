@@ -86,6 +86,16 @@
       </div>
       <div id="grupos"></div>
     </section>
+    <section id="aba-contatos" class="aba" hidden>
+      <div class="lista-topo"><h2>Contatos por planta <small id="contagem-contatos"></small></h2></div>
+      <div class="segmentado" id="ct-mostrar" role="group" aria-label="Mostrar">
+        <button data-ct="com" aria-pressed="true">Com contatos</button>
+        <button data-ct="todas" aria-pressed="false">Todas as plantas</button>
+      </div>
+      <p class="mudo">Canais oficiais e pessoas citadas publicamente, com a fonte. Usa os mesmos filtros e a busca das outras abas.</p>
+      <div id="lista-contatos"></div>
+    </section>
+
     <section id="aba-mapa" class="aba" hidden>
       <div class="card mapa-card">
         <h2>Mapa dos projetos <small id="mapa-n"></small></h2>
@@ -114,6 +124,11 @@
     </section>
   </main>
 
+  <button id="btn-voltar" class="voltar-flut" type="button" hidden>
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    <span id="voltar-txt">Voltar</span>
+  </button>
+
   <nav class="abas" aria-label="Seções">
     <button data-aba="projetos" aria-selected="true">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V10l6 3V10l6 3V6l6 3v12z"/></svg>
@@ -122,6 +137,10 @@
     <button data-aba="fornecedores" aria-selected="false">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3"/></svg>
       Fornecedores
+    </button>
+    <button data-aba="contatos" aria-selected="false">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.7.8 2.7 2.5 3 5.2"/></svg>
+      Contatos
     </button>
     <button data-aba="mapa" aria-selected="false">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
