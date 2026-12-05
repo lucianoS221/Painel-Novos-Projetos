@@ -178,6 +178,8 @@
     const termos = sem(F.busca).split(/\s+/).filter(Boolean);
     let limite = '';
     { const d = new Date(); d.setDate(d.getDate() - (Number(F.periodo) || 730)); limite = d.toISOString().slice(0, 10); } // o app acompanha os últimos 24 meses
+    const textoProj = (r) => sem([r.titulo, r.nome_planta, r.empresa, r.local, r.pais_nome, r.estados.join(' '), r.setor, r.resumo, notas[r.id] || '', textoContatos(r)].join(' '));
+    const textoForn = (f) => sem(`${f.empresa} ${f.escopo} ${f.unidade || ''} ${f.unidade_cidade || ''}`);
     const filtrados = projetos.filter((r) => {
       const fs = porProjeto[r.id] || [];
       if (F.pais.length && !F.pais.includes(r.pais_nome)) return false;
@@ -189,8 +191,9 @@
       if (F.verif.length && !F.verif.includes(rotVerif(r))) return false;
       if (limite && (r.data || F.periodo) && String(r.data || '') < limite) return false;
       if (termos.length) {
-        const alvo = sem([r.titulo, r.nome_planta, r.empresa, r.local, r.pais_nome, r.estados.join(' '), r.setor, r.resumo, notas[r.id] || '', textoContatos(r),
-          fs.map((f) => `${f.empresa} ${f.escopo} ${f.unidade || ''} ${f.unidade_cidade || ''}`).join(' ')].join(' '));
+        const proprio = textoProj(r);
+        if (termos.every((t) => proprio.includes(t))) return true;
+        const alvo = `${proprio} ${fs.map(textoForn).join(' ')}`;
         if (!termos.every((t) => alvo.includes(t))) return false;
       }
       return true;
@@ -198,7 +201,11 @@
     const reais = MOEDA === 'BRL';
     const vt = (r) => (cancelado(r) ? null : valorDe(r)); // projeto cancelado não entra nas somas
     const proj = Object.create(null); for (const r of filtrados) proj[r.id] = r;
-    const contratos = dados.fornecedores.filter((f) => proj[f.projeto_id] && (!F.uf_forn.length || F.uf_forn.includes(f.unidade_estado))).map((f) => {
+    // Busca pelo nome de um fornecedor: na aba Fornecedores aparecem só os contratos dele, não os dos outros no mesmo projeto.
+    const casaForn = (f) => termos.length && termos.every((t) => textoForn(f).includes(t));
+    const temFornCasado = new Set(dados.fornecedores.filter((f) => proj[f.projeto_id] && casaForn(f)).map((f) => f.projeto_id));
+    const fornBate = (f) => !termos.length || !temFornCasado.has(f.projeto_id) || casaForn(f);
+    const contratos = dados.fornecedores.filter((f) => proj[f.projeto_id] && (!F.uf_forn.length || F.uf_forn.includes(f.unidade_estado)) && fornBate(f)).map((f) => {
       const p = proj[f.projeto_id]; const v = valorDe(f);
       const loc = [f.unidade_cidade, f.unidade_estado ? (UF[f.unidade_estado] || f.unidade_estado) : null, f.unidade_pais !== p.pais_nome ? f.unidade_pais : null].filter(Boolean).join(', ');
       return { ...f, confirmacao: conf(f.status), projeto: p.nome_planta || p.titulo, setor: p.setor, pais_nome: p.pais_nome, local: p.local,
@@ -327,6 +334,12 @@
     barras($('#g-venc'), R.venc, { segs: [{ c: 'conf', cor: 'var(--conf)' }, { c: 'nconf', cor: 'var(--nconf)' }], val: (r) => `${r.t}`, clique: (r) => buscar(r.k) });
     barras($('#g-forn-setor'), R.fset, { segs: [{ c: 'conf', cor: 'var(--conf)' }, { c: 'nconf', cor: 'var(--nconf)' }, { c: 'lost', cor: 'var(--lost)' }], val: (r) => `${r.t}`, ativo: (r) => F.setor.includes(r.k), clique: (r) => alterna('setor', r.k) });
     renderGrupos(R);
+    const av = $('#aviso-filtro-forn'); const nf = nFiltros() + (F.busca ? 1 : 0);
+    av.hidden = !nf;
+    if (nf) {
+      av.replaceChildren(mk('span', null, `Mesmos filtros da aba Projetos: fornecedores de ${fmt.format(R.filtrados.length)} ${R.filtrados.length === 1 ? 'projeto' : 'projetos'}${F.busca ? ` · busca "${F.busca}"` : ''}.`));
+      const lp = mk('button', 'link', 'Limpar filtros'); lp.onclick = () => { $('#btn-limpar').click(); }; av.append(lp);
+    }
   }
 
   // Contratos (fornecedores) prontos para exibir, sem depender dos filtros — usados em Salvos e no Mapa.
