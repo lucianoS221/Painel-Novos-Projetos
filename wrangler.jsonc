@@ -1,0 +1,8 @@
+// Configuração do app na Cloudflare (Workers com arquivos estáticos).
+// A cada push nesta branch, a Cloudflare roda o build abaixo e publica a pasta "site/".
+{
+  "name": "painel-novos-projetos",
+  "compatibility_date": "2025-09-01",
+  "build": { "command": "bash scripts/montar-site.sh" },
+  "assets": { "directory": "./site" }
+}
