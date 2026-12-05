@@ -8,7 +8,8 @@
   const MESMO_SITE = 'data/app.json';
   const INTERVALO_MS = 6 * 60 * 60 * 1000;
   const K = { dados: 'pp-dados', verif: 'pp-verificado-em', vistos: 'pp-vistos', filtros: 'pp-filtros', moeda: 'pp-moeda',
-    favs: 'pp-salvos', notas: 'pp-notas', interesses: 'pp-interesses', snap: 'pp-salvos-snap', contatos: 'pp-contatos' };
+    favs: 'pp-salvos', notas: 'pp-notas', interesses: 'pp-interesses', snap: 'pp-salvos-snap', contatos: 'pp-contatos',
+    vistosNot: 'pp-vistos-noticias', tipoNot: 'pp-tipo-noticia' };
 
   const ls = {
     get(k, def) { try { const v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch { return def; } },
@@ -60,6 +61,7 @@
   // ---------- estado ----------
   let dados = null;
   let novos = new Set();
+  let novasNot = new Set(); // notícias da indústria que a pessoa ainda não viu
   let alterados = new Set(); // projetos salvos que mudaram desde a última visita
   let favs = new Set(lista(ls.get(K.favs, [])).filter((v) => typeof v === 'string'));
   let notas = (() => { const n = ls.get(K.notas, {}); const o = Object.create(null); if (n && typeof n === 'object') for (const k of Object.keys(n)) if (typeof n[k] === 'string') o[k] = n[k]; return o; })();
@@ -117,7 +119,12 @@
   const aplicarDados = (d, origem) => {
     if (!valido(d)) return false;
     if (!Array.isArray(d.atualizacoes)) d.atualizacoes = [];
+    d.noticias = lista(d.noticias).filter((n) => n && typeof n === 'object' && n.id && n.titulo && !reprovado(n));
     dados = d;
+    const vistasNot = ls.get(K.vistosNot, null);
+    const idsNot = d.noticias.map((n) => n.id);
+    if (vistasNot === null) { ls.set(K.vistosNot, idsNot); novasNot = new Set(); }
+    else { const v = new Set(vistasNot); novasNot = new Set(idsNot.filter((i) => !v.has(i))); }
     const vistos = ls.get(K.vistos, null);
     const ids = d.projetos.map((p) => p.id);
     if (vistos === null) { ls.set(K.vistos, ids); novos = new Set(); }
@@ -353,6 +360,7 @@
     barras($('#g-forn-setor'), R.fset, { segs: [{ c: 'conf', cor: 'var(--conf)' }, { c: 'nconf', cor: 'var(--nconf)' }, { c: 'lost', cor: 'var(--lost)' }], val: (r) => `${r.t}`, ativo: (r) => F.setor.includes(r.k), clique: (r) => alterna('setor', r.k) });
     renderGrupos(R);
     renderContatos(R);
+    renderIndustria();
     marcarVoltar();
     const av = $('#aviso-filtro-forn'); const nf = nFiltros() + (F.busca ? 1 : 0);
     av.hidden = !nf;
@@ -607,8 +615,18 @@
     const alt = [...alterados].map((i) => porId[i]).filter(Boolean);
     const limite = hojeMenos(7);
     const semana = ativos.filter((p) => String(p.data || '') >= limite && interessa(p));
-    if (!nov.length && !alt.length && !semana.length) { el.hidden = true; return; }
+    const notNovas = dados.noticias.filter((n) => novasNot.has(n.id) && interessa(n));
+    if (!nov.length && !alt.length && !semana.length && !notNovas.length) { el.hidden = true; return; }
     el.hidden = false;
+    if (notNovas.length) {
+      el.append(mk('h2', null, `${notNovas.length} ${notNovas.length === 1 ? 'notícia nova' : 'notícias novas'} da indústria`));
+      notNovas.slice().sort((a, b) => String(b.data || '').localeCompare(String(a.data || ''))).slice(0, 3).forEach((n) => {
+        const b = mk('button', 'nov-item'); b.type = 'button';
+        b.append(mk('span', 'nov-t', n.titulo), mk('span', 'nov-s', [n.tipo, n.setor, dataBR(n.data)].filter(Boolean).join(' · ')));
+        b.addEventListener('click', () => irPara('industria'));
+        el.append(b);
+      });
+    }
     const item = (p, extra) => {
       const b = mk('button', 'nov-item'); b.type = 'button';
       b.append(mk('span', 'nov-t', p.nome_planta || p.titulo), mk('span', 'nov-s', [p.empresa, p.pais_nome, extra].filter(Boolean).join(' · ')));
@@ -633,6 +651,71 @@
       semana.slice().sort((a, b) => (valorDe(b) || 0) - (valorDe(a) || 0)).slice(0, 3).forEach((p) => el.append(item(p, valorDe(p) ? dinheiro(valorDe(p), MOEDA) : null)));
     }
   }
+
+  // ---------- aba Indústria: notícias diárias dos segmentos (fechamentos, paralisações, retomadas, M&A…) ----------
+  let tipoNot = ls.get(K.tipoNot, '');
+  const NEG = /fecha|desativ|encerr|paralis|demiss|greve|acidente|recupera|fal[eê]ncia|suspens/i;
+  const POS = /retomad|reativ|amplia|contrata|investiment|reabert|licen[cç]a concedida|aprova/i;
+  const clsImpacto = (n) => (n.impacto === 'negativo' || (!n.impacto && NEG.test(n.tipo || '')) ? 'imp-neg' : n.impacto === 'positivo' || (!n.impacto && POS.test(n.tipo || '')) ? 'imp-pos' : '');
+  function noticiasFiltradas() {
+    const termos = sem(F.busca).split(/\s+/).filter(Boolean);
+    const lim = hojeMenos(Number(F.periodo) || 730);
+    return dados.noticias.filter((n) => {
+      const est = lista(n.estados);
+      if (F.pais.length && !F.pais.includes(n.pais_nome)) return false;
+      if (F.estado.length && !est.some((e) => F.estado.includes(e))) return false;
+      if (F.setor.length && !F.setor.includes(n.setor)) return false;
+      if (String(n.data || '') < lim) return false;
+      if (termos.length) { const t = sem([n.titulo, n.resumo, n.empresa, n.local, n.pais_nome, est.join(' '), n.setor, n.tipo].join(' ')); if (!termos.every((x) => t.includes(x))) return false; }
+      return true;
+    });
+  }
+  function renderIndustria() {
+    const base = noticiasFiltradas();
+    const nNovas = dados.noticias.filter((n) => novasNot.has(n.id)).length;
+    const bn = $('#n-not'); bn.hidden = !nNovas; bn.textContent = nNovas;
+    const cont = Object.create(null); for (const n of base) cont[n.tipo || 'Outros'] = (cont[n.tipo || 'Outros'] || 0) + 1;
+    if (tipoNot && !cont[tipoNot]) tipoNot = '';
+    const tp = $('#tipos-not'); tp.replaceChildren();
+    const botao = (v, rot, n) => {
+      const b = mk('button', 'op', rot); b.type = 'button'; b.append(mk('small', null, fmt.format(n)));
+      b.setAttribute('aria-pressed', String(tipoNot === v));
+      b.onclick = () => { tipoNot = v; ls.set(K.tipoNot, v); renderIndustria(); };
+      tp.append(b);
+    };
+    if (base.length) { botao('', 'Todas', base.length); Object.keys(cont).sort((a, b) => cont[b] - cont[a] || a.localeCompare(b, 'pt-BR')).forEach((k) => botao(k, k, cont[k])); }
+    const ns = base.filter((n) => !tipoNot || (n.tipo || 'Outros') === tipoNot).sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')) || String(b.id).localeCompare(String(a.id)));
+    $('#contagem-not').textContent = `${ns.length} de ${dados.noticias.length}`;
+    const el = $('#lista-not'); el.replaceChildren();
+    if (!dados.noticias.length) { el.append(mk('p', 'vazio', 'Ainda não há notícias. A pesquisa diária traz as novidades toda manhã.')); return; }
+    if (!ns.length) { el.append(mk('p', 'vazio', 'Nenhuma notícia com esses filtros.')); return; }
+    const porId = Object.create(null); for (const p of dados.projetos) porId[p.id] = p;
+    for (const n of ns.slice(0, 80)) {
+      const c = mk('article', `proj noticia ${clsImpacto(n)}`);
+      const meta = mk('div', 'proj-meta');
+      if (novasNot.has(n.id)) meta.append(mk('span', 'tag novo', 'Novo'));
+      meta.append(mk('span', null, dataBR(n.data)), mk('span', `tag ${clsImpacto(n)}`, n.tipo || 'Outros'), mk('span', null, n.setor));
+      if (statusVerif(n) === 'verificado') meta.append(mk('span', 'tag verif', 'Verificado ✓'));
+      c.append(meta, mk('h3', null, n.titulo));
+      const ufs = lista(n.estados).map((e) => UF[e] || e).join('/');
+      const onde = [n.local, ufs && !new RegExp(`\\b${ufs.replace(/[^\w/]/g, '')}$`).test(String(n.local || '')) ? ufs : null, n.pais_nome].filter(Boolean).join(', ');
+      c.append(mk('p', 'sub', [n.empresa, onde].filter(Boolean).join(' · ')));
+      if (n.resumo) c.append(mk('p', 'res', n.resumo));
+      if (n.empregos_afetados) c.append(mk('p', 'sub', `${fmt.format(n.empregos_afetados)} empregos afetados (informado)`));
+      const fo = mk('p', 'fontes'); fo.append(mk('span', null, 'Fontes: '), link(n.fonte_url, n.fonte_nome || 'link'));
+      for (const x of lista(n.fontes_extra)) if (x && okUrl(x.url)) fo.append(mk('span', null, ' · '), link(x.url, x.nome || 'link'));
+      c.append(fo);
+      const pr = n.projeto_id && porId[n.projeto_id];
+      if (pr && !reprovado(pr)) {
+        const b = mk('button', 'link ver-proj', `Ver projeto: ${pr.nome_planta || pr.titulo}`); b.type = 'button';
+        b.onclick = () => { irPara('projetos'); buscar(String(pr.nome_planta || pr.titulo || pr.empresa)); };
+        c.append(b);
+      }
+      el.append(c);
+    }
+    if (ns.length > 80) el.append(mk('p', 'mudo', `Mostrando as 80 mais recentes de ${ns.length}. Use os filtros ou a busca para ver as outras.`));
+  }
+  const marcarNoticiasVistas = () => { if (!dados) return; ls.set(K.vistosNot, dados.noticias.map((n) => n.id)); };
 
   // ---------- salvos ----------
   function renderSalvos() {
@@ -877,12 +960,14 @@
     const antes = aba;
     aba = b.dataset.aba;
     document.querySelectorAll('.abas button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
-    for (const s of ['projetos', 'fornecedores', 'contatos', 'mapa', 'salvos']) $(`#aba-${s}`).hidden = aba !== s;
+    for (const s of ['projetos', 'industria', 'fornecedores', 'contatos', 'mapa', 'salvos']) $(`#aba-${s}`).hidden = aba !== s;
+    if (antes === 'industria' && aba !== 'industria' && novasNot.size) { marcarNoticiasVistas(); novasNot = new Set(); if (dados) render(); } // notícias já vistas
     if (antes === 'salvos' && aba !== 'salvos' && alterados.size) { salvarSnap(); alterados = new Set(); if (dados) render(); } // mudanças já vistas
     else if (aba === 'salvos' && dados) renderSalvos();
     if (aba === 'mapa' && dados) aplicarVB(); // agora o mapa tem tamanho na tela: redesenha os pontos
     window.scrollTo({ top: 0 });
   }));
+  const irPara = (nome) => { const b = document.querySelector(`.abas button[data-aba="${nome}"]`); if (b && aba !== nome) b.click(); };
   $('#btn-voltar').addEventListener('click', voltar);
   $('#btn-exportar').addEventListener('click', () => { if (ultimoR) exportar(ultimoR.filtrados, 'projetos'); });
   $('#btn-exportar-salvos').addEventListener('click', () => { if (dados) exportar(dados.projetos.filter((p) => favs.has(p.id) && !reprovado(p)), 'projetos-salvos'); });
@@ -897,7 +982,7 @@
   // Ao voltar para o app, confere se há dados novos; ao ver os projetos, marca-os como vistos.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') baixar(false);
-    else if (dados && Date.now() - abertoEm > 60000) { ls.set(K.vistos, dados.projetos.map((p) => p.id)); }
+    else if (dados && Date.now() - abertoEm > 60000) { ls.set(K.vistos, dados.projetos.map((p) => p.id)); if (aba === 'industria') marcarNoticiasVistas(); }
   });
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Capacitor) {
     navigator.serviceWorker.register('sw.js').catch(() => {});

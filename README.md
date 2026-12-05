@@ -20,6 +20,8 @@ O app tem as mesmas funções do painel:
 - **Contatos** de cada projeto: canais oficiais, pessoas citadas publicamente (com a fonte), atalhos de busca no
   LinkedIn e "Meus contatos" (guardados só no aparelho).
 - Mapa, salvos e notas, novidades, linha do tempo e exportação para planilha (CSV).
+- Aba **Indústria**: notícias diárias dos mesmos segmentos — fechamentos, paralisações, demissões, retomadas,
+  compras e vendas, licenças e tarifas —, cada uma com fonte checada e, quando houver, ligada ao projeto.
 
 O código fica em `mobile/www/`. O workflow `.github/workflows/app.yml` publica o app no GitHub Pages a cada
 mudança no código ou nos dados.
@@ -35,6 +37,10 @@ um segmento, acrescente-o na linha "SEGMENTS IN SCOPE" de `pesquisa/INSTRUCOES-C
 projetos antigos de volta, copie-os do arquivo para `data/app.json`.
 
 ## Pesquisa automática
+
+**Notícias da indústria:** uma segunda tarefa agendada roda **todo dia às 06:23 (Brasília)** e segue
+`pesquisa/NOTICIAS-DIARIAS.md`. Ela grava só a lista `noticias` de `data/app.json` (aba Indústria), com os mesmos
+segmentos da linha "SEGMENTS IN SCOPE" e a mesma regra de checagem (2 fontes independentes ou 1 fonte primária).
 
 A base é atualizada **toda sexta-feira de manhã (05:47 de Brasília)** por uma tarefa agendada do Claude
 (Claude Code na web), sem custo extra além da assinatura. A tarefa só diz *"Siga o arquivo

@@ -6,6 +6,8 @@
 > Os dados ficam só em `data/app.json` (o mesmo arquivo que o app do iPhone lê).
 > **Foco atual: 4 segmentos — Siderurgia, Mineração, Papel e celulose e Portos.** Para incluir outro segmento,
 > acrescente-o na linha "SEGMENTS IN SCOPE" abaixo.
+> As **notícias da indústria** (aba Indústria do app) vêm de outra tarefa, diária, que segue `pesquisa/NOTICIAS-DIARIAS.md`
+> e usa os mesmos segmentos desta linha.
 
 ---
 
@@ -13,7 +15,7 @@ NEW RUN. Earlier runs in this conversation are history only: re-read everything 
 
 You maintain the app "Projetos industriais na América Latina". Its ONLY data file is `data/app.json` in the repository lucianos221/painel-novos-projetos, branch `claude/jolly-bardeen-ulgg0g` (attached to this session). The iPhone app reads that file. Work on a fresh copy of the branch (`git fetch origin claude/jolly-bardeen-ulgg0g && git checkout -B claude/jolly-bardeen-ulgg0g FETCH_HEAD`).
 
-`data/app.json` = `{"gerado_em": ISO UTC, "projetos": [...], "fornecedores": [...], "atualizacoes": [...]}`; every item has an `"id"`. Read and change it with Python (json.load / json.dump with `ensure_ascii=False, separators=(",",":")`), never by hand-editing the text.
+`data/app.json` = `{"gerado_em": ISO UTC, "projetos": [...], "fornecedores": [...], "atualizacoes": [...], "noticias": [...]}`; every item has an `"id"`. The list `noticias` (industry news: closures, shutdowns, layoffs…) belongs to the DAILY run (`pesquisa/NOTICIAS-DIARIAS.md`): keep it exactly as it is in this weekly run. Read and change it with Python (json.load / json.dump with `ensure_ascii=False, separators=(",",":")`), never by hand-editing the text.
 
 GOAL: track industrial projects in Latin America with news in the LAST 24 MONTHS. Each run: (a) find NEW projects announced or updated since the last run (look at the newest `atualizacoes[].quando`; minimum 3 days, maximum 14), and new suppliers/winners for existing projects; (b) BACKFILL gaps from the last 24 months (STEP 2b); (c) VERIFY every new item before writing (STEP 2c) and re-check pending ones (STEP 2d); (d) CONTACTS (STEP 2e). Never add a project whose most recent news is older than 24 months.
 

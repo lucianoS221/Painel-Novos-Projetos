@@ -282,3 +282,15 @@ details.grp{border-radius:18px}
 .abas button{font-size:11px;min-width:0}
 .ct-planta{margin-bottom:12px}
 .contatos a,.fontes a{color:var(--acento);font-weight:500}
+/* aba Indústria: notícias diárias */
+.noticia{border-left:4px solid var(--linha)}
+.noticia.imp-neg{border-left-color:#B3412E}
+.noticia.imp-pos{border-left-color:var(--conf)}
+.tag.imp-neg{color:#B3412E;border-color:#B3412E}
+.tag.imp-pos{color:var(--conf);border-color:var(--conf)}
+@media (prefers-color-scheme: dark){.noticia.imp-neg{border-left-color:#E07A66}.tag.imp-neg{color:#E07A66;border-color:#E07A66}}
+.ver-proj{margin-top:8px;padding:6px 0;font-size:13px;text-align:left}
+#tipos-not:empty{display:none}
+/* 6 abas: contador sobre o ícone e rótulos mais compactos */
+.abas button{position:relative;font-size:10.5px;letter-spacing:-.1px}
+.abas .contador-aba{position:absolute;top:3px;left:calc(50% + 6px)}
