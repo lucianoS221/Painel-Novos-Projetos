@@ -188,15 +188,18 @@
   const reaisDe = (o) => { const b = num(o.valor_brl_mi); if (b !== null) return b; const u = num(o.valor_usd_mi); return u === null ? null : Math.round(u * 54) / 10; };
   let MOEDA = ls.get(K.moeda, 'USD') === 'BRL' ? 'BRL' : 'USD';
   const valorDe = (o) => (MOEDA === 'BRL' ? reaisDe(o) : num(o.valor_usd_mi));
-  function calcular() {
+  const textoForn = (f) => sem(`${f.empresa} ${f.escopo} ${f.unidade || ''} ${f.unidade_cidade || ''}`);
+  // Projetos que passam por um conjunto de filtros (Fx). Usado na lista e, sem um dos filtros, para mostrar
+  // na folha de filtros só as opções que ainda têm projetos com os outros filtros escolhidos.
+  function filtrarProjetos(Fx) {
     const projetos = dados.projetos.filter((p) => !reprovado(p)).map((p) => ({ ...p, estados: lista(p.estados), fontes_extra: lista(p.fontes_extra) }));
     const porProjeto = Object.create(null);
     for (const f of dados.fornecedores) (porProjeto[f.projeto_id] = porProjeto[f.projeto_id] || []).push(f);
-    const termos = sem(F.busca).split(/\s+/).filter(Boolean);
+    const termos = sem(Fx.busca).split(/\s+/).filter(Boolean);
     let limite = '';
-    { const d = new Date(); d.setDate(d.getDate() - (Number(F.periodo) || 730)); limite = d.toISOString().slice(0, 10); } // o app acompanha os últimos 24 meses
+    { const d = new Date(); d.setDate(d.getDate() - (Number(Fx.periodo) || 730)); limite = d.toISOString().slice(0, 10); } // o app acompanha os últimos 24 meses
     const textoProj = (r) => sem([r.titulo, r.nome_planta, r.empresa, r.local, r.pais_nome, r.estados.join(' '), r.setor, r.resumo, notas[r.id] || '', textoContatos(r)].join(' '));
-    const textoForn = (f) => sem(`${f.empresa} ${f.escopo} ${f.unidade || ''} ${f.unidade_cidade || ''}`);
+    const F = Fx; // daqui em diante, F são os filtros recebidos
     const filtrados = projetos.filter((r) => {
       const fs = porProjeto[r.id] || [];
       if (F.pais.length && !F.pais.includes(r.pais_nome)) return false;
@@ -214,7 +217,13 @@
         if (!termos.every((t) => alvo.includes(t))) return false;
       }
       return true;
-    }).map((r) => ({ ...r, valor: valorDe(r), n_forn: (porProjeto[r.id] || []).length }));
+    });
+    return { filtrados, porProjeto, termos };
+  }
+  function calcular() {
+    const base = filtrarProjetos(F);
+    const { porProjeto, termos } = base;
+    const filtrados = base.filtrados.map((r) => ({ ...r, valor: valorDe(r), n_forn: (porProjeto[r.id] || []).length }));
     const reais = MOEDA === 'BRL';
     const vt = (r) => (cancelado(r) ? null : valorDe(r)); // projeto cancelado não entra nas somas
     const proj = Object.create(null); for (const r of filtrados) proj[r.id] = r;
@@ -891,11 +900,13 @@
   function opcoes(k) {
     const cont = Object.create(null), grupo = Object.create(null);
     const add = (v, gr) => { if (!v) return; cont[v] = (cont[v] || 0) + 1; if (gr) grupo[v] = gr; };
-    const ativos = dados.projetos.filter((p) => !reprovado(p));
+    // Só as opções que ainda têm projetos com os OUTROS filtros escolhidos (e a busca e o período).
+    const ativos = filtrarProjetos({ ...F, [k]: [] }).filtrados;
     if (k === 'verif') for (const p of ativos) add(rotVerif(p));
-    else if (k === 'uf_forn') for (const f of dados.fornecedores) add(f.unidade_estado, f.unidade_pais);
-    else if (k === 'estado') { for (const p of ativos) if (!F.pais.length || F.pais.includes(p.pais_nome)) for (const e of lista(p.estados)) add(e, p.pais_nome); }
+    else if (k === 'uf_forn') { const ids = new Set(ativos.map((p) => p.id)); for (const f of dados.fornecedores) if (ids.has(f.projeto_id)) add(f.unidade_estado, f.unidade_pais); }
+    else if (k === 'estado') { for (const p of ativos) for (const e of p.estados) add(e, p.pais_nome); }
     else { const c = { pais: 'pais_nome', setor: 'setor', tipo: 'tipo', status: 'status' }[k]; for (const p of ativos) add(p[c]); }
+    for (const v of F[k]) if (!cont[v]) cont[v] = 0; // escolhido, mas sem projetos agora: continua visível para poder desmarcar
     const vals = Object.keys(cont).sort((a, b) => (grupo[a] || '').localeCompare(grupo[b] || '', 'pt-BR') || a.localeCompare(b, 'pt-BR'));
     return { vals, cont, grupo };
   }
