@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1f4fae">
+  <meta name="theme-color" content="#F3F4F1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101413" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Projetos LatAm">
@@ -11,38 +12,51 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
   <header class="topo">
-    <div class="topo-l">
-      <h1>Projetos Industriais</h1>
-      <p id="atualizado" class="mudo">Carregando…</p>
+    <div class="topo-linha">
+      <div class="topo-l">
+        <p id="atualizado" class="sobretitulo">Carregando…</p>
+        <h1>Projetos LatAm</h1>
+      </div>
+      <div id="moeda" class="moeda" role="group" aria-label="Moeda dos valores">
+        <button type="button" data-moeda="USD" aria-pressed="true" title="Valores em dólares">US$</button>
+        <button type="button" data-moeda="BRL" aria-pressed="false" title="Converter para reais">R$</button>
+      </div>
+      <button id="btn-atualizar" class="icone" aria-label="Atualizar agora" title="Atualizar agora">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+      </button>
     </div>
-    <div id="moeda" class="moeda" role="group" aria-label="Moeda dos valores">
-      <button type="button" data-moeda="USD" aria-pressed="true" title="Valores em dólares">US$</button>
-      <button type="button" data-moeda="BRL" aria-pressed="false" title="Converter para reais">R$</button>
+    <div class="barra-filtros">
+      <label class="busca-caixa">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="busca" type="search" placeholder="Buscar empresa, planta, cidade, fornecedor" aria-label="Buscar">
+      </label>
+      <button id="btn-filtros" class="icone filtro" aria-label="Filtros">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+        <span id="n-filtros" class="contador" hidden></span>
+      </button>
     </div>
-    <button id="btn-atualizar" class="icone" aria-label="Atualizar agora" title="Atualizar agora">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 4a8 8 0 0 1 7.75 6h-2.1A6 6 0 1 0 18 14h2.06A8 8 0 1 1 12 4Zm6-1v6h-6l2.24-2.24A6 6 0 0 1 18 3Z"/></svg>
-    </button>
   </header>
 
-  <div class="barra-filtros">
-    <input id="busca" type="search" placeholder="Buscar empresa, planta, cidade, fornecedor" aria-label="Buscar">
-    <button id="btn-filtros" class="pilula">Filtros <span id="n-filtros" class="contador" hidden></span></button>
-  </div>
   <div id="chips" class="chips"></div>
 
   <main>
     <section id="aba-projetos" class="aba">
       <div id="novidades" class="card novidades" hidden></div>
-      <div class="kpis" id="kpis"></div>
+      <div class="kpis faixa" id="kpis"></div>
       <p id="lede" class="lede"></p>
-      <div class="card"><h2>Maiores projetos <small id="moeda-txt"></small></h2><div id="g-top-proj" class="barras"></div></div>
-      <div class="card"><h2>Maiores indústrias investidoras</h2><div id="g-top-emp" class="barras"></div></div>
-      <div class="card"><h2>Valor por segmento <small>toque para filtrar</small></h2><div id="g-setor" class="barras"></div></div>
-      <div class="card"><h2 id="t-local">Projetos por país</h2><div id="g-local" class="barras"></div></div>
+      <div class="carrossel" id="car-proj" aria-label="Gráficos — deslize para o lado">
+        <div class="card slide"><h2>Maiores projetos <small id="moeda-txt"></small></h2><div id="g-top-proj" class="barras"></div></div>
+        <div class="card slide"><h2>Maiores indústrias investidoras</h2><div id="g-top-emp" class="barras"></div></div>
+        <div class="card slide"><h2>Valor por segmento <small>toque para filtrar</small></h2><div id="g-setor" class="barras"></div></div>
+        <div class="card slide"><h2 id="t-local">Projetos por país</h2><div id="g-local" class="barras"></div></div>
+      </div>
       <div class="lista-topo">
         <h2>Projetos <small id="contagem"></small></h2>
         <div class="lista-acoes">
@@ -55,12 +69,14 @@
     </section>
 
     <section id="aba-fornecedores" class="aba" hidden>
-      <div class="card"><h2>Maiores vencedores <small>contratos por empresa</small></h2>
+      <div class="carrossel" id="car-forn" aria-label="Gráficos — deslize para o lado">
+      <div class="card slide"><h2>Maiores vencedores <small>contratos por empresa</small></h2>
         <div class="legenda"><span><i class="ponto conf"></i>Confirmado</span><span><i class="ponto nconf"></i>Não confirmado</span></div>
         <div id="g-venc" class="barras"></div></div>
-      <div class="card"><h2>Fornecimentos por segmento</h2>
+      <div class="card slide"><h2>Fornecimentos por segmento</h2>
         <div class="legenda"><span><i class="ponto conf"></i>Confirmado</span><span><i class="ponto nconf"></i>Não confirmado</span><span><i class="ponto lost"></i>Perdeu</span></div>
         <div id="g-forn-setor" class="barras"></div></div>
+      </div>
       <div class="lista-topo"><h2>Quem fornece o quê <small id="contagem-forn"></small></h2></div>
       <div class="segmentado" role="group" aria-label="Organizar por">
         <button data-grp="setor" aria-pressed="true">Segmento</button>
@@ -99,19 +115,19 @@
 
   <nav class="abas" aria-label="Seções">
     <button data-aba="projetos" aria-selected="true">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 21V9l6-4v4l6-4v4l6-4v16H3Zm2-2h14V8.7l-4 2.6V8.7l-6 4V8.7l-4 2.6V19Zm2-2h2v-3H7v3Zm4 0h2v-3h-2v3Zm4 0h2v-3h-2v3Z"/></svg>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V10l6 3V10l6 3V6l6 3v12z"/></svg>
       Projetos
     </button>
     <button data-aba="fornecedores" aria-selected="false">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M7 4h10v3h4v6h-2v7H5v-7H3V7h4V4Zm2 3h6V6H9v1ZM5 9v2h14V9H5Zm2 4v5h10v-5h-4v2h-2v-2H7Z"/></svg>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3"/></svg>
       Fornecedores
     </button>
     <button data-aba="mapa" aria-selected="false">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 1 7 7c0 5.2-7 13-7 13S5 14.2 5 9a7 7 0 0 1 7-7Zm0 2a5 5 0 0 0-5 5c0 3.3 3.4 8.2 5 10.2 1.6-2 5-6.9 5-10.2a5 5 0 0 0-5-5Zm0 2.5A2.5 2.5 0 1 1 12 11.5 2.5 2.5 0 0 1 12 6.5Z"/></svg>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
       Mapa
     </button>
     <button data-aba="salvos" aria-selected="false">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Zm0 4.5-1.4 2.9-3.2.5 2.3 2.2-.5 3.2 2.8-1.5 2.8 1.5-.5-3.2 2.3-2.2-3.2-.5L12 7.5Z"/></svg>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>
       Salvos <span id="n-salvos" class="contador-aba" hidden></span>
     </button>
   </nav>

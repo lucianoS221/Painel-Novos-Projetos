@@ -43,6 +43,7 @@
   const statusVerif = (r) => { let v = r && r.verificacao; if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = null; } } return v && typeof v === 'object' ? String(v.status || '') : ''; };
   const rotVerif = (r) => (statusVerif(r) === 'verificado' ? 'Verificado' : 'Em verificação');
   const reprovado = (r) => statusVerif(r) === 'reprovado';
+  const clsStatus = (s) => ({ 'Anunciado': 'st-anun', 'Em construção': 'st-obra', 'Em operação': 'st-oper', 'Contratado': 'st-contr' })[s] || '';
   const cancelado = (r) => /cancelad/i.test(String(r && r.status || ''));
   const hojeMenos = (dias) => { const d = new Date(); d.setDate(d.getDate() - dias); return d.toISOString().slice(0, 10); };
   // Centro aproximado de cada país, para projetos ainda sem coordenada.
@@ -373,7 +374,7 @@
     if (novos.has(r.id)) meta.append(mk('span', 'tag novo', 'Novo'));
     if (alterados.has(r.id)) meta.append(mk('span', 'tag novo', 'Atualizado'));
     meta.append(statusVerif(r) === 'verificado' ? mk('span', 'tag verif', 'Verificado ✓') : mk('span', 'tag pend', 'Em verificação'));
-    meta.append(mk('span', null, dataBR(r.data)), mk('span', 'tag', r.tipo), mk('span', cancelado(r) ? 'tag cancel' : 'tag', r.status), mk('span', null, r.setor));
+    meta.append(mk('span', null, dataBR(r.data)), mk('span', 'tag', r.tipo), mk('span', cancelado(r) ? 'tag cancel' : `tag ${clsStatus(r.status)}`, r.status), mk('span', null, r.setor));
     const topo = mk('div', 'proj-topo'); topo.append(meta, botaoSalvar(r));
     c.append(topo, mk('h3', null, r.nome_planta || r.titulo));
     const onde = [...new Set([r.local, r.estados.length ? r.estados.map((e) => UF[e] || e).join('/') : null, r.pais_nome].filter(Boolean))].join(', ');
@@ -844,6 +845,28 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Capacitor) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+  // Gráficos em faixa: desliza para o lado, com pontinhos que mostram em qual gráfico você está.
+  function ativarCarrossel(el) {
+    const slides = [...el.children];
+    if (slides.length < 2) return;
+    const pts = mk('div', 'pontos-car');
+    const bts = slides.map((sl, i) => {
+      const b = mk('button', 'ponto-car'); b.type = 'button';
+      const t = sl.querySelector('h2');
+      b.setAttribute('aria-label', `Gráfico ${i + 1} de ${slides.length}${t ? `: ${t.firstChild ? t.firstChild.textContent.trim() : ''}` : ''}`);
+      b.addEventListener('click', () => el.scrollTo({ left: sl.offsetLeft - slides[0].offsetLeft, behavior: 'smooth' }));
+      pts.append(b); return b;
+    });
+    const marcar = () => {
+      const passo = slides[1].offsetLeft - slides[0].offsetLeft || 1;
+      const i = Math.min(slides.length - 1, Math.max(0, Math.round(el.scrollLeft / passo)));
+      bts.forEach((b, j) => b.setAttribute('aria-current', String(i === j)));
+    };
+    let pend = false;
+    el.addEventListener('scroll', () => { if (!pend) { pend = true; requestAnimationFrame(() => { pend = false; marcar(); }); } }, { passive: true });
+    el.after(pts); marcar();
+  }
+  document.querySelectorAll('.carrossel').forEach(ativarCarrossel);
   const abertoEm = Date.now();
   iniciar();
 })();

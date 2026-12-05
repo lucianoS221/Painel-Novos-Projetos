@@ -53,13 +53,7 @@ PRECOS = {
 PRECO_BUSCA = 0.01
 COM_FALLBACK = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1", "claude-opus-5"}
 
-SETORES = [
-    "Mineração", "Siderurgia", "Metalurgia", "Portos", "Logística", "Automotivo e autopeças",
-    "Ferroviário e mobilidade", "Energia e equipamentos elétricos", "Petróleo, gás e petroquímica",
-    "Química e fertilizantes", "Alimentos e bebidas", "Papel e celulose", "Farmacêutico e saúde",
-    "Eletroeletrônicos e tecnologia", "Aeroespacial e defesa", "Materiais de construção",
-    "Máquinas e bens de capital", "Naval e offshore", "Têxtil e bens de consumo",
-]
+SETORES = ["Siderurgia", "Mineração", "Papel e celulose", "Portos"]  # foco atual do app
 TIPOS = ["Nova planta", "Ampliação", "Investimento", "Concorrência vencida"]
 STATUS = ["Anunciado", "Em construção", "Em operação", "Contratado", "Cancelado"]
 STATUS_FORN = ["Contratado", "Em negociação", "Especulado", "Perdeu"]
@@ -362,7 +356,7 @@ def descobrir(dados: dict, por_id: dict) -> list[dict]:
     tarefa = f"""Hoje é {hoje()}. Procure na web notícias dos ÚLTIMOS {dias} DIAS sobre projetos industriais na América Latina:
 nova fábrica/planta, ampliação de planta, novo investimento industrial, ou concorrência/licitação/contrato vencido por fabricante ou fornecedor industrial (material rodante, ônibus, turbinas, linhas de transmissão, equipamentos de mineração, celulose, guindastes portuários, dragagem, siderurgia, EPC etc.).
 Países: {', '.join(PAISES.values())}. Ignore imóveis, varejo, operações só financeiras e rumores sem fonte.
-Busque em português, espanhol e inglês. Sempre inclua portos, siderurgia e mineração. Além disso, faça um resgate dos últimos 24 meses nos segmentos {resgate[0]} e {resgate[1]}: projetos desse período que ainda NÃO estão na base.
+Busque em português, espanhol e inglês. Pesquise SOMENTE estes segmentos: Siderurgia, Mineração, Papel e celulose e Portos; ignore os demais. Além disso, faça um resgate dos últimos 24 meses nos segmentos {resgate[0]} e {resgate[1]}: projetos desse período que ainda NÃO estão na base.
 Também traga novidades de projetos que JÁ estão na base (mudança de status, novo contrato/fornecedor, cancelamento, início de operação) — nesse caso preencha id_existente com o id da base.
 
 Base atual (id | empresa | local | título):

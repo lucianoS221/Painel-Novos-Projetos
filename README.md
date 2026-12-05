@@ -29,6 +29,11 @@ mudança no código ou nos dados.
 Tudo fica em **`data/app.json`** neste repositório. O app baixa esse arquivo ao abrir (no máximo a cada 6 h)
 ou no botão ⟳, guarda no aparelho (funciona sem internet) e marca os projetos "Novo".
 
+**Foco atual: 4 segmentos — Siderurgia, Mineração, Papel e celulose e Portos.** Os projetos dos outros
+segmentos foram guardados em `data/arquivo-outros-segmentos.json` (nada foi apagado). Para voltar a acompanhar
+um segmento, acrescente-o na linha "SEGMENTS IN SCOPE" de `pesquisa/INSTRUCOES-CLAUDE.md` e, se quiser os
+projetos antigos de volta, copie-os do arquivo para `data/app.json`.
+
 ## Pesquisa automática
 
 A base é atualizada **toda sexta-feira de manhã (05:47 de Brasília)** por uma tarefa agendada do Claude
