@@ -41,7 +41,7 @@ projetos antigos de volta, copie-os do arquivo para `data/app.json`.
 **Notícias da indústria:** uma segunda tarefa agendada roda **todo dia às 06:23 (Brasília)** e segue
 `pesquisa/NOTICIAS-DIARIAS.md`. Ela grava só a lista `noticias` de `data/app.json` (aba Indústria), com os mesmos
 segmentos da linha "SEGMENTS IN SCOPE" e a mesma regra de checagem (2 fontes independentes ou 1 fonte primária).
-As notícias ficam guardadas por **12 meses** (o histórico começou em 05/12/2026, sem resgate de notícias antigas).
+As notícias ficam guardadas por **6 meses** (o histórico começou em 05/12/2026, sem resgate de notícias antigas).
 
 A base é atualizada **toda sexta-feira de manhã (05:47 de Brasília)** por uma tarefa agendada do Claude
 (Claude Code na web), sem custo extra além da assinatura. A tarefa só diz *"Siga o arquivo

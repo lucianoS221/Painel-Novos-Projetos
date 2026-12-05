@@ -6,7 +6,7 @@
 > Usa **os mesmos segmentos** da pesquisa semanal (linha "SEGMENTS IN SCOPE" de `pesquisa/INSTRUCOES-CLAUDE.md`):
 > para incluir ou tirar um segmento, mude só aquela linha, e as duas pesquisas acompanham.
 > A pesquisa semanal de projetos continua igual, no arquivo `INSTRUCOES-CLAUDE.md`.
-> Guarda **12 meses** de histórico (começou em 05/12/2026, sem buscar notícias antigas); o que passar de 12 meses sai da lista.
+> Guarda **6 meses** de histórico (começou em 05/12/2026, sem buscar notícias antigas); o que passar de 6 meses sai da lista.
 > É uma checagem **leve**: poucas buscas; se não houver nada novo, termina em uma linha, sem mexer no app.
 
 ---
@@ -34,9 +34,9 @@ STEP 4 — DEDUPLICATE. Same company + same unit + same event = same item: do no
 STEP 5 — Write each new item into `noticias`:
 `{"id": "{data}-{pais lowercase}-{slug(empresa,24)}-{slug(local,20)}", "data": "YYYY-MM-DD" (date of the event/news), "titulo": short pt-BR headline that states the fact, "tipo": one of "Fechamento / desativação" | "Paralisação" | "Demissões" | "Greve" | "Acidente" | "Retomada / reativação" | "Fusão e aquisição" | "Recuperação judicial" | "Licenciamento e regulação" | "Tarifas e comércio" | "Produção e resultados" | "Mudança na gestão" | "Outros", "impacto": "negativo" | "positivo" | "neutro" (for the segment's activity at that place), "setor": exactly one segment in scope, "empresa": company as reported (add the group in parentheses, e.g. "Metalgráfica Iguaçu (grupo CSN)"), "pais": ISO2, "pais_nome": pt-BR name as in projetos, "local": "City, UF" (or null), "estados": [full state/province names], "resumo": 2–3 sentences pt-BR with the facts, numbers and who said them, "empregos_afetados": integer or null, "projeto_id": id of the related project in `projetos` or null, "fonte_nome", "fonte_url", "fontes_extra": [{nome, url}], "verificacao": {"status": "verificado", "metodo": "2 fontes independentes" | "fonte primária", "fontes": [URLs], "em": today}, "historico": [], "origem": "Pesquisa diária (Claude)", "atualizado_em": today}`. slug = lowercase ASCII, accents removed, non-alphanumerics → "-", trimmed, truncated to N chars. Every URL must start with https:// or http:// and be a page you actually saw.
 
-STEP 6 — Keep the list tidy: sort `noticias` by id; drop items whose `data` is older than 12 months (the tab keeps a 12-month history). Append one log item to `atualizacoes`: id = today's date + "-noticias", `{quando: ISO UTC, resumo: one pt-BR sentence (e.g. "Notícias da indústria: 3 novas e 1 atualizada (Siderurgia 2, Portos 2); 2 descartadas na checagem"), novas_noticias, noticias_atualizadas, descartados, origem: "Claude (diária)"}`; sort `atualizacoes` by quando; set gerado_em.
+STEP 6 — Keep the list tidy: sort `noticias` by id; drop items whose `data` is older than 6 months (the tab keeps a 6-month history). Append one log item to `atualizacoes`: id = today's date + "-noticias", `{quando: ISO UTC, resumo: one pt-BR sentence (e.g. "Notícias da indústria: 3 novas e 1 atualizada (Siderurgia 2, Portos 2); 2 descartadas na checagem"), novas_noticias, noticias_atualizadas, descartados, origem: "Claude (diária)"}`; sort `atualizacoes` by quando; set gerado_em.
 
-STEP 7 — Save and publish. Sanity check: the file loads with json.load, `projetos` and `fornecedores` have exactly the same content as at the start, and `noticias` is not smaller than at the start (unless only >12-month items were dropped); otherwise stop and report. If there is nothing new or updated, do NOT commit; just report. Otherwise:
+STEP 7 — Save and publish. Sanity check: the file loads with json.load, `projetos` and `fornecedores` have exactly the same content as at the start, and `noticias` is not smaller than at the start (unless only >6-month items were dropped); otherwise stop and report. If there is nothing new or updated, do NOT commit; just report. Otherwise:
 ```
 git add data/app.json
 git commit -m "Notícias da indústria (Claude) [dados]"

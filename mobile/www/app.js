@@ -659,7 +659,7 @@
   const clsImpacto = (n) => (n.impacto === 'negativo' || (!n.impacto && NEG.test(n.tipo || '')) ? 'imp-neg' : n.impacto === 'positivo' || (!n.impacto && POS.test(n.tipo || '')) ? 'imp-pos' : '');
   function noticiasFiltradas() {
     const termos = sem(F.busca).split(/\s+/).filter(Boolean);
-    const lim = hojeMenos(Math.min(Number(F.periodo) || 365, 365)); // notícias: histórico de 12 meses
+    const lim = hojeMenos(Math.min(Number(F.periodo) || 183, 183)); // notícias: histórico de 6 meses
     return dados.noticias.filter((n) => {
       const est = lista(n.estados);
       if (F.pais.length && !F.pais.includes(n.pais_nome)) return false;
