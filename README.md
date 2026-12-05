@@ -31,37 +31,18 @@ ou no botão ⟳, guarda no aparelho (funciona sem internet) e marca os projetos
 
 ## Pesquisa automática
 
-Há duas formas de manter a base atualizada. As duas leem e gravam só `data/app.json` (commit com `[dados]`),
-com as mesmas regras: checagem de cada projeto (2 fontes independentes ou 1 fonte primária), resgate dos últimos
-24 meses, fornecedores e contatos públicos (sem dados pessoais nem LinkedIn).
+A base é atualizada **toda sexta-feira de manhã (05:47 de Brasília)** por uma tarefa agendada do Claude
+(Claude Code na web), sem custo extra além da assinatura. A tarefa só diz *"Siga o arquivo
+pesquisa/INSTRUCOES-CLAUDE.md do repositório"*; o roteiro completo está nesse arquivo, então para mudar o que
+a pesquisa faz basta editá-lo. Ela grava só `data/app.json` (commit com `[dados]`), com checagem de cada projeto
+(2 fontes independentes ou 1 fonte primária), resgate dos últimos 24 meses, fornecedores e contatos públicos
+(sem dados pessoais nem LinkedIn).
 
-### 1. No GitHub, com a API do Claude (independente da conta do Claude)
+### Alternativa desligada: pesquisa no GitHub com a API (paga)
 
-Script `pesquisa/pesquisar.py`, rodado pelo workflow `.github/workflows/pesquisa.yml`
-(a cada 3 dias às 05:47 de Brasília; também dá para rodar na hora em **Actions → Pesquisa automática → Run workflow**).
-
-Para ligar:
-
-1. Crie uma chave em **https://platform.claude.com** (API Keys). O uso é cobrado à parte, por consumo.
-2. No GitHub: **Settings → Secrets and variables → Actions → New repository secret**, nome
-   `ANTHROPIC_API_KEY`, cole a chave.
-
-Sem a chave o workflow não faz nada. Ajustes opcionais na aba **Variables** da mesma tela:
-
-| Variável | Padrão | O que faz |
-|---|---|---|
-| `MODELO` | `claude-opus-5-5` | `claude-sonnet-5-5` custa cerca de metade |
-| `ESFORCO` | `medium` | `low` gasta menos, `high` pesquisa mais a fundo |
-| `ORCAMENTO_USD` | `8` | teto de gasto por rodada; ao atingir, grava o que já fez e para |
-| `MAX_NOVOS` / `MAX_RECHECAR` / `MAX_CONTATOS` | `6` / `7` / `5` | limites por rodada |
-
-Cada rodada registra o gasto estimado no histórico (`atualizacoes[].custo_usd`) e no resumo do job.
-Para rodar uma vez por semana em vez de a cada 3 dias, troque o `cron` no workflow por `"47 8 * * 1"`.
-
-### 2. Tarefa agendada do Claude (Claude Code na web)
-
-A tarefa só precisa dizer *"Siga o arquivo pesquisa/INSTRUCOES-CLAUDE.md do repositório"*. O roteiro completo
-está nesse arquivo; para mudar o que a pesquisa faz, edite o arquivo.
+`pesquisa/pesquisar.py` + `.github/workflows/pesquisa.yml` fazem a mesma pesquisa pela API do Claude, cobrada
+por uso. Está **desligada**: não tem agendamento e só rodaria com o segredo `ANTHROPIC_API_KEY` cadastrado.
+Fica como reserva caso um dia se queira a pesquisa independente da conta do Claude.
 
 ### Painel no Claude (antigo)
 

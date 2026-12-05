@@ -1,11 +1,12 @@
 name: Pesquisa automática com IA (API do Claude)
 
-# Roda a cada 3 dias às 05:47 de Brasília (08:47 UTC). Para mudar para uma vez por semana
-# (segunda-feira), troque a linha do cron por:   - cron: "47 8 * * 1"
-# Sem o segredo ANTHROPIC_API_KEY o job não faz nada (não gasta).
+# DESLIGADA: usa a API paga do Claude. A pesquisa oficial é a tarefa agendada do Claude
+# (pesquisa/INSTRUCOES-CLAUDE.md), toda sexta-feira. Este workflow só roda se alguém clicar em
+# "Run workflow" E houver o segredo ANTHROPIC_API_KEY; sem a chave não faz nada.
+# Para religar no futuro (ex.: sexta às 05:47 de Brasília), acrescente em "on:":
+#   schedule:
+#     - cron: "47 8 * * 5"
 on:
-  schedule:
-    - cron: "47 8 */3 * *"
   workflow_dispatch:
     inputs:
       orcamento:
