@@ -1,0 +1,76 @@
+name: Pesquisa automática com IA (API do Claude)
+
+# Roda a cada 3 dias às 05:47 de Brasília (08:47 UTC). Para mudar para uma vez por semana
+# (segunda-feira), troque a linha do cron por:   - cron: "47 8 * * 1"
+# Sem o segredo ANTHROPIC_API_KEY o job não faz nada (não gasta).
+on:
+  schedule:
+    - cron: "47 8 */3 * *"
+  workflow_dispatch:
+    inputs:
+      orcamento:
+        description: "Teto de gasto desta rodada, em dólares"
+        required: false
+        default: "8"
+
+permissions: {}
+
+concurrency:
+  group: dados
+  cancel-in-progress: false
+
+jobs:
+  pesquisar:
+    if: github.ref == 'refs/heads/claude/jolly-bardeen-ulgg0g'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      actions: write
+    env:
+      TEM_CHAVE: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+    steps:
+      - name: Sem chave da API
+        if: env.TEM_CHAVE != 'true'
+        run: echo "::notice::Falta o segredo ANTHROPIC_API_KEY (Settings > Secrets and variables > Actions). Nada foi pesquisado."
+
+      - uses: actions/checkout@v4
+        if: env.TEM_CHAVE == 'true'
+
+      - uses: actions/setup-python@v5
+        if: env.TEM_CHAVE == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        if: env.TEM_CHAVE == 'true'
+        run: pip install -r pesquisa/requirements.txt
+
+      - name: Pesquisar, checar e atualizar data/app.json
+        if: env.TEM_CHAVE == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODELO: ${{ vars.MODELO }}
+          ESFORCO: ${{ vars.ESFORCO }}
+          ORCAMENTO_USD: ${{ inputs.orcamento || vars.ORCAMENTO_USD }}
+          MAX_NOVOS: ${{ vars.MAX_NOVOS }}
+          MAX_RECHECAR: ${{ vars.MAX_RECHECAR }}
+          MAX_CONTATOS: ${{ vars.MAX_CONTATOS }}
+        run: python pesquisa/pesquisar.py
+
+      - name: Salvar no repositório
+        if: env.TEM_CHAVE == 'true'
+        run: |
+          git config user.name "pesquisa-automatica"
+          git config user.email "pesquisa-automatica@users.noreply.github.com"
+          git add data/app.json
+          if git diff --cached --quiet; then echo "Sem mudanças."; exit 0; fi
+          git commit -m "Pesquisa automática (GitHub) [dados]"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Atualizar o app (publicação)
+        if: env.TEM_CHAVE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run app.yml --ref "${GITHUB_REF_NAME}" || echo "::warning::Não consegui disparar a publicação do app; o app lê os dados direto do repositório mesmo assim."
