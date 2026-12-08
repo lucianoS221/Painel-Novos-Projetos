@@ -41,6 +41,9 @@ projetos antigos de volta, copie-os do arquivo para `data/app.json`.
 **Notícias da indústria:** uma segunda tarefa agendada roda **todo dia às 06:23 (Brasília)** e segue
 `pesquisa/NOTICIAS-DIARIAS.md`. Ela grava só a lista `noticias` de `data/app.json` (aba Indústria), com os mesmos
 segmentos da linha "SEGMENTS IN SCOPE" e a mesma regra de checagem (2 fontes independentes ou 1 fonte primária).
+Também entram compras, vendas e mudanças de controle dos grandes grupos (CSN, Gerdau, Vale, Suzano…), mesmo quando o
+ativo é de outro setor; rumores desse tipo publicados por veículos conhecidos aparecem com a marca **"Não confirmado"**
+até a confirmação.
 As notícias ficam guardadas por **6 meses** (o histórico começou em 05/12/2026, sem resgate de notícias antigas).
 
 A base é atualizada **toda sexta-feira de manhã (05:47 de Brasília)** por uma tarefa agendada do Claude

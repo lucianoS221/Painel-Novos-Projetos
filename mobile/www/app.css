@@ -294,3 +294,4 @@ details.grp{border-radius:18px}
 /* 6 abas: contador sobre o ícone e rótulos mais compactos */
 .abas button{position:relative;font-size:10.5px;letter-spacing:-.1px}
 .abas .contador-aba{position:absolute;top:3px;left:calc(50% + 6px)}
+.tag.nconf-tag{color:var(--nconf);border-color:var(--nconf)}

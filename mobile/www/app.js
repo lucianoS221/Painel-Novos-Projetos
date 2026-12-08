@@ -705,6 +705,7 @@
       if (novasNot.has(n.id)) meta.append(mk('span', 'tag novo', 'Novo'));
       meta.append(mk('span', null, dataBR(n.data)), mk('span', `tag ${clsImpacto(n)}`, n.tipo || 'Outros'), mk('span', null, n.setor));
       if (statusVerif(n) === 'verificado') meta.append(mk('span', 'tag verif', 'Verificado ✓'));
+      else if (statusVerif(n) === 'nao_confirmado') meta.append(mk('span', 'tag nconf-tag', 'Não confirmado'));
       c.append(meta, mk('h3', null, n.titulo));
       const ufs = lista(n.estados).map((e) => UF[e] || e).join('/');
       const onde = [n.local, ufs && !new RegExp(`\\b${ufs.replace(/[^\w/]/g, '')}$`).test(String(n.local || '')) ? ufs : null, n.pais_nome].filter(Boolean).join(', ');
