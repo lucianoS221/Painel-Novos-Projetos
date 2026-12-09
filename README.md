@@ -43,7 +43,7 @@ projetos antigos de volta, copie-os do arquivo para `data/app.json`.
 segmentos da linha "SEGMENTS IN SCOPE" e a mesma regra de checagem (2 fontes independentes ou 1 fonte primária).
 Também entram compras, vendas e mudanças de controle dos grandes grupos (CSN, Gerdau, Vale, Suzano…), mesmo quando o
 ativo é de outro setor; especulações e rumores de qualquer tipo (negociações, estudos, possíveis fechamentos ou vendas), publicados por um
-veículo identificável, aparecem com a marca **"Não confirmado"** até a confirmação.
+veículo identificável, aparecem com a marca **"Não confirmado"** (ficam guardadas como foram publicadas, sem reconferência).
 As notícias ficam guardadas por **6 meses** (o histórico começou em 05/12/2026, sem resgate de notícias antigas).
 
 A base é atualizada **toda sexta-feira de manhã (05:47 de Brasília)** por uma tarefa agendada do Claude
